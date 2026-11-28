@@ -25,6 +25,17 @@ SOCIAL_SPOTS = [
 # Every place a player can visit and earn credits: the six schools, then the rest.
 LOCATIONS = SCHOOLS + SOCIAL_SPOTS
 LOCATION_NAMES = dict(LOCATIONS)
+
+# One emoji per place, shown on its campus-map tile.
+LOCATION_ICONS = {
+    "som": "💼",
+    "medicine": "🩺",
+    "art": "🎨",
+    "law": "⚖️",
+    "environment": "🌲",
+    "drama": "🎭",
+    "gryphons": "🍻",
+}
 SOCIAL_SLUGS = {slug for slug, _ in SOCIAL_SPOTS}
 
 # (slug, label, emoji). Emoji keep the set fixed without shipping image assets.

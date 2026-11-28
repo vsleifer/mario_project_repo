@@ -4,6 +4,7 @@ landmarks are simplified, but each school's pin sits where its building is.
 Pin positions live in core/schools.py (MAP_PINS).
 {% endcomment %}
 <figure class="nh-map">
+  <div class="map-scroll" tabindex="-1">
   <svg viewBox="0 0 800 560" role="group" aria-labelledby="nh-map-title">
     <title id="nh-map-title">Map of Yale's campus in New Haven with the six schools you can visit</title>
 
@@ -70,20 +71,30 @@ Pin positions live in core/schools.py (MAP_PINS).
           <circle class="pin-dot" cy="-26" r="5"/>
           {% if tile.pin.label == "left" %}
             <g transform="translate(-20 -44)">
-              <rect class="pin-label" x="-132" width="132" height="38" rx="5"/>
-              <text class="pin-name" x="-122" y="17">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
-              <text class="pin-credits" x="-122" y="31">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
+              <rect class="pin-label" x="-152" width="152" height="40" rx="6"/>
+              <text class="pin-name" x="-142" y="18">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
+              <text class="pin-credits" x="-142" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
             </g>
           {% else %}
             <g transform="translate(20 -44)">
-              <rect class="pin-label" width="132" height="38" rx="5"/>
-              <text class="pin-name" x="10" y="17">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
-              <text class="pin-credits" x="10" y="31">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
+              <rect class="pin-label" width="152" height="40" rx="6"/>
+              <text class="pin-name" x="10" y="18">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
+              <text class="pin-credits" x="10" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
             </g>
           {% endif %}
         </g>
       </a>
     {% endfor %}
   </svg>
-  <figcaption>Central New Haven, simplified. ★ marks your home school; red pins have a game to play. Tap a place to visit.</figcaption>
+  </div>
+  <figcaption>Central New Haven, simplified. ★ marks your home school, and gold pins have a game to play. Tap a place to visit.<span class="map-swipe-hint"> Swipe to see the whole map.</span></figcaption>
 </figure>
+<script>
+  // On narrow screens the map is wider than the screen; start it centered on campus.
+  (function () {
+    var scroller = document.currentScript.previousElementSibling.querySelector(".map-scroll");
+    if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * 0.4;
+    }
+  })();
+</script>
