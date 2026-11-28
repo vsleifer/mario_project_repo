@@ -69,4 +69,19 @@ MINIGAMES = {
         # needs ~1.5 s plus the 0.8 s pause: 45 / 2.3 x 23 ~ 450.
         "max_score": 600,
     },
+    "drama": {
+        "title": "Quick Change",
+        "template": "core/games/game.html",
+        "script": "js/games/quick_change.js",
+        "place": "School of Drama · University Theatre, backstage",
+        "intro": "Your entrance is coming up and you're not in costume. The card shows who you're playing next: grab only those pieces as the costume rack slides past. A wrong piece costs 3 points and 1.5 seconds, and finishing an outfit fast earns a bonus. You have 45 seconds.",
+        "controls": "Tap or click a piece, or press Space when it's in the light.",
+        "over_title": "Curtain down!",
+        "credits_label": "Drama credits",
+        # 45 s round; the rack never brings more than one piece per 0.6 s, so at
+        # most 75 pieces. Even if every one were needed: 75 x 2 points, plus an
+        # outfit (3+ pieces) at most every 3 pieces with a bonus of at most 11:
+        # 150 + 25 x 11 = 425.
+        "max_score": 450,
+    },
 }

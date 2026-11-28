@@ -268,9 +268,9 @@ class CampusMapTests(TestCase):
         self.assertTrue(tiles["law"]["is_home"])
 
     def test_school_pages_are_placeholders_and_unknown_school_404s(self):
-        response = self.client.get(reverse("play_school", args=["drama"]))
+        response = self.client.get(reverse("play_school", args=["art"]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Drama")
+        self.assertContains(response, "Art")
         self.assertEqual(self.client.get("/play/not-a-school/").status_code, 404)
 
     def test_map_has_mobile_viewport_and_responsive_grid(self):
@@ -404,7 +404,7 @@ class LawMinigameTests(TestCase):
         self.assertContains(response, "js/law_stack.js")
         self.assertContains(response, self.url)
 
-        response = self.client.get(reverse("play_school", args=["drama"]))
+        response = self.client.get(reverse("play_school", args=["art"]))
         self.assertContains(response, "under construction")
 
     def test_valid_score_is_saved_with_user_school_and_time(self):
@@ -439,7 +439,7 @@ class LawMinigameTests(TestCase):
     def test_score_endpoint_requires_login_post_and_a_real_game(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)
         self.assertEqual(
-            self.client.post(reverse("submit_score", args=["drama"]), '{"score": 1}', content_type="application/json").status_code,
+            self.client.post(reverse("submit_score", args=["art"]), '{"score": 1}', content_type="application/json").status_code,
             404,
         )
         self.client.logout()
@@ -473,13 +473,14 @@ class NewHavenMapTests(TestCase):
 
 
 class MoreMinigamesTests(TestCase):
-    """Stories #21-#24: SOMchella, Sugarbush, Gryphon's, and Suture Lab."""
+    """Stories #21-#24 and #32: SOMchella, Sugarbush, Gryphon's, Suture Lab, and Quick Change."""
 
     GAMES = {
         "som": ("SOMchella", "js/games/somchella.js"),
         "environment": ("Sugarbush", "js/games/sugarbush.js"),
         "gryphons": ("Last Call at Gryphon", "js/games/gryphons.js"),
         "medicine": ("Suture Lab", "js/games/suture.js"),
+        "drama": ("Quick Change", "js/games/quick_change.js"),
     }
 
     def setUp(self):
@@ -508,11 +509,18 @@ class MoreMinigamesTests(TestCase):
             self.assertEqual(too_high.status_code, 400, slug)
             self.assertEqual(GameScore.objects.filter(user=self.user, school=slug).count(), 1)
 
-    def test_only_drama_and_art_are_still_placeholders(self):
+    def test_only_art_is_still_a_placeholder(self):
         playable = {slug for slug, _ in LOCATIONS if slug in MINIGAMES}
-        self.assertEqual(playable, {"law", "som", "environment", "gryphons", "medicine"})
-        for slug in ["drama", "art"]:
-            self.assertContains(self.client.get(reverse("play_school", args=[slug])), "under construction")
+        self.assertEqual(playable, {"law", "som", "environment", "gryphons", "medicine", "drama"})
+        self.assertContains(self.client.get(reverse("play_school", args=["art"])), "under construction")
+
+    def test_drama_credits_show_on_the_map_after_playing(self):
+        url = reverse("submit_score", args=["drama"])
+        self.client.post(url, json.dumps({"score": 40}), content_type="application/json")
+        self.client.post(url, json.dumps({"score": 25}), content_type="application/json")
+        tiles = {t["slug"]: t for t in self.client.get(reverse("dashboard")).context["tiles"]}
+        self.assertEqual(tiles["drama"]["credits"], 65)
+        self.assertTrue(tiles["drama"]["has_game"])
 
     def test_gryphons_is_on_the_map_with_social_credits_but_is_not_a_home_school(self):
         GameScore.objects.create(user=self.user, school="gryphons", score=12)
