@@ -703,3 +703,80 @@ class GraduationTests(TestCase):
             response = self.client.get(reverse("graduation"))
         self.assertContains(response, ai.FALLBACK_CITATION)
         mock_urlopen.assert_not_called()
+
+
+class LeaderboardTests(TestCase):
+    """Story #35: graduation ranking and per-game top 10s, without one query per player."""
+
+    def setUp(self):
+        self.me = User.objects.create_user(username="me", email="me@example.com", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.me, home_school="law", avatar="owl")
+        self.client.force_login(self.me)
+
+    def player(self, name, avatar="fox"):
+        user = User.objects.create_user(username=name, email=f"{name}@example.com")
+        Profile.objects.create(user=user, home_school="som", avatar=avatar)
+        return user
+
+    def graduate(self, user, credits, days_ago):
+        grad = Graduation.objects.create(user=user, total_credits=credits)
+        Graduation.objects.filter(pk=grad.pk).update(graduated_at=timezone.now() - timedelta(days=days_ago))
+
+    def test_requires_login_and_is_linked_from_the_dashboard(self):
+        self.assertContains(self.client.get(reverse("dashboard")), reverse("leaderboard"))
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("leaderboard")).status_code, 302)
+
+    def test_graduates_rank_by_credits_then_earliest_graduation(self):
+        early, late, top = self.player("early"), self.player("late"), self.player("top")
+        self.graduate(late, 500, days_ago=1)
+        self.graduate(early, 500, days_ago=3)      # same credits, graduated first: ranks higher
+        self.graduate(top, 900, days_ago=0)
+        graduates = self.client.get(reverse("leaderboard")).context["graduates"]
+        self.assertEqual([g["username"] for g in graduates], ["top", "early", "late"])
+        self.assertEqual([g["position"] for g in graduates], [1, 2, 3])
+
+    def test_game_boards_use_each_players_best_round_and_ties_share_a_rank(self):
+        ana, bo, cy = self.player("ana"), self.player("bo"), self.player("cy")
+        for user, scores in [(ana, [10, 40]), (bo, [40]), (cy, [55, 5]), (self.me, [12])]:
+            for score in scores:
+                GameScore.objects.create(user=user, school="drama", score=score)
+        response = self.client.get(reverse("leaderboard"))
+        drama = next(b for b in response.context["boards"] if b["slug"] == "drama")
+        self.assertEqual(
+            [(r["rank"], r["username"], r["best"]) for r in drama["rows"]],
+            [(1, "cy", 55), (2, "ana", 40), (2, "bo", 40), (4, "me", 12)],
+        )
+        art = next(b for b in response.context["boards"] if b["slug"] == "art")
+        self.assertEqual(art["rows"], [])
+        self.assertContains(response, "No scores yet")
+
+    def test_each_board_shows_only_the_top_ten(self):
+        for i in range(12):
+            GameScore.objects.create(user=self.player(f"p{i:02d}"), school="law", score=i)
+        law = next(b for b in self.client.get(reverse("leaderboard")).context["boards"] if b["slug"] == "law")
+        self.assertEqual(len(law["rows"]), 10)
+        self.assertEqual(law["rows"][0]["best"], 11)
+
+    def test_my_rows_are_highlighted_and_no_emails_are_shown(self):
+        GameScore.objects.create(user=self.me, school="som", score=30)
+        self.graduate(self.me, 300, days_ago=0)
+        response = self.client.get(reverse("leaderboard"))
+        self.assertContains(response, 'class="is-me"', count=2)
+        self.assertContains(response, "🦉")
+        self.assertNotContains(response, "@example.com")
+
+    def test_query_count_does_not_grow_with_the_number_of_players(self):
+        def add_players(prefix, count):
+            for i in range(count):
+                user = self.player(f"{prefix}{i}")
+                self.graduate(user, 100 + i, days_ago=i)
+                for slug in ["law", "som", "drama"]:
+                    GameScore.objects.create(user=user, school=slug, score=i + 1)
+
+        add_players("a", 3)
+        with self.assertNumQueries(5) as few:      # session, user, my profile (nav), graduates, game boards
+            self.client.get(reverse("leaderboard"))
+        add_players("b", 20)
+        with self.assertNumQueries(len(few.captured_queries)):
+            self.client.get(reverse("leaderboard"))

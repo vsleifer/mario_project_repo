@@ -13,7 +13,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import ai, progress
+from . import ai, leaderboard, progress
 from .forms import ProfileForm, SignupForm
 from .minigames import MINIGAMES
 from .models import AdvisorTip, GameScore, Profile
@@ -143,6 +143,16 @@ def submit_score(request, school):
         "school_credits": results[school]["total"],
         "passed": progress.has_passed(school, results),
         "graduated": graduation is not None,
+    })
+
+
+@login_required
+def leaderboards(request):
+    """The graduation ranking and a top 10 for every minigame."""
+    return render(request, "core/leaderboard.html", {
+        "graduates": leaderboard.graduation_ranking(),
+        "boards": leaderboard.top_scores_by_game(),
+        "top_n": leaderboard.TOP_N,
     })
 
 

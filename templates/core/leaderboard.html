@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard · Grad School Party{% endblock %}
+
+{% block content %}
+<section class="dashboard dashboard-wide leaderboard-page">
+  <p class="eyebrow">Hall of fame</p>
+  <h1>Leaderboard</h1>
+  <p class="intro">Graduates rank by total credits (first to graduate wins a tie). Each game ranks players by their best single round.</p>
+
+  <h2 class="section-title">Graduating class</h2>
+  {% if graduates %}
+    <div class="board-card">
+      <table class="rank-table">
+        <thead>
+          <tr><th scope="col">#</th><th scope="col">Graduate</th><th scope="col" class="hide-narrow">Home school</th><th scope="col" class="num">Credits</th><th scope="col" class="hide-narrow">Graduated</th></tr>
+        </thead>
+        <tbody>
+          {% for row in graduates %}
+            <tr{% if row.user_id == user.id %} class="is-me"{% endif %}>
+              <td class="rank">{{ row.position }}</td>
+              <th scope="row"><span class="player"><span aria-hidden="true">{{ row.avatar }}</span> {{ row.username }}{% if row.user_id == user.id %} <span class="me-tag">You</span>{% endif %}</span></th>
+              <td class="hide-narrow">{{ row.home_school }}</td>
+              <td class="num">{{ row.total_credits }}</td>
+              <td class="hide-narrow">{{ row.graduated_at|date:"M j" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="board-empty">No graduates yet. Pass all six schools to be the first!</p>
+  {% endif %}
+
+  <h2 class="section-title">Top {{ top_n }} by game</h2>
+  <div class="board-grid">
+    {% for board in boards %}
+      <section class="board-card" aria-labelledby="board-{{ board.slug }}">
+        <h3 class="board-title" id="board-{{ board.slug }}">{{ board.title }} <span>{{ board.place }}</span></h3>
+        {% if board.rows %}
+          <ol class="board-list">
+            {% for row in board.rows %}
+              <li{% if row.user_id == user.id %} class="is-me"{% endif %}>
+                <span class="rank">{{ row.rank }}</span>
+                <span class="player"><span aria-hidden="true">{{ row.avatar }}</span> {{ row.username }}{% if row.user_id == user.id %} <span class="me-tag">You</span>{% endif %}</span>
+                <span class="num">{{ row.best }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="board-empty">No scores yet. <a href="{% url 'play_school' board.slug %}">Play it</a></p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

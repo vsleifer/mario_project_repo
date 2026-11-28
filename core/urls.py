@@ -13,6 +13,7 @@ urlpatterns = [
     path("play/<slug:school>/", views.play_school, name="play_school"),
     path("play/<slug:school>/score/", views.submit_score, name="submit_score"),
     path("graduation/", views.graduation, name="graduation"),
+    path("leaderboard/", views.leaderboards, name="leaderboard"),
     path(f"{AB_TEST_HASH}", ab_test.ab_page, name="ab_page"),
     path(f"{AB_TEST_HASH}/stats", ab_test.ab_stats, name="ab_stats"),
 ]
