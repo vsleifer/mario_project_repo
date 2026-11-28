@@ -22,6 +22,24 @@
     </div>
   </header>
 
+  {% if can_graduate %}
+    <a class="graduation-banner" href="{% url 'graduation' %}">
+      <span class="graduation-banner-icon" aria-hidden="true">🎓</span>
+      <span><strong>You've passed all six schools!</strong> Collect your diploma from Dean Dan →</span>
+    </a>
+  {% endif %}
+
+  <div class="progress-strip" aria-label="{{ passed_count }} of {{ school_count }} schools passed">
+    <p class="progress-count"><strong>{{ passed_count }} of {{ school_count }}</strong> schools passed{% if not can_graduate %} · pass all {{ school_count }} to graduate{% endif %}</p>
+    <ol class="progress-badges">
+      {% for tile in tiles %}{% if not tile.is_social %}
+        <li class="{% if tile.is_passed %}is-passed{% endif %}" title="{{ tile.name }}{% if tile.is_passed %}: passed{% else %}: best {{ tile.best }} of {{ tile.pass_score }} needed{% endif %}">
+          <span aria-hidden="true">{{ tile.icon }}</span><span class="visually-hidden">{{ tile.name }} {% if tile.is_passed %}passed{% else %}not passed{% endif %}</span>
+        </li>
+      {% endif %}{% endfor %}
+    </ol>
+  </div>
+
   <h2 class="section-title">Campus map</h2>
   {% include "core/includes/campus_map.html" %}
 
@@ -46,10 +64,11 @@
   <ul class="campus-map">
     {% for tile in tiles %}
       <li>
-        <a class="school-tile{% if tile.is_home %} is-home{% endif %}{% if tile.is_social %} is-social{% endif %}" href="{% url 'play_school' tile.slug %}">
+        <a class="school-tile{% if tile.is_home %} is-home{% endif %}{% if tile.is_social %} is-social{% endif %}{% if tile.is_passed %} is-passed{% endif %}" href="{% url 'play_school' tile.slug %}">
           <span class="school-icon" aria-hidden="true">{{ tile.icon }}</span>
           <span class="school-name">{{ tile.name }}</span>
           <span class="school-credits">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · <strong>Play now</strong>{% else %} · Coming soon{% endif %}</span>
+          {% if tile.pass_score %}<span class="school-pass">{% if tile.is_passed %}★ Passed{% else %}Best {{ tile.best }} · pass at {{ tile.pass_score }}{% endif %}</span>{% endif %}
           {% if tile.is_home %}<span class="home-badge">Home</span>{% endif %}
         </a>
       </li>

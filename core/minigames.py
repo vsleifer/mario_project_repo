@@ -5,6 +5,11 @@ the "under construction" page. `max_score` is the server-side range check: it
 sits above the best score an honest round can reach, and anything higher is
 rejected. Each comment shows how the ceiling was worked out.
 
+`pass_score` is the bar for passing a school on the way to graduation: one
+round (your best) at or above it. Games score on different scales, so each has
+its own bar. Gryphon's is a social spot, so it has no bar. The bars are first
+estimates from play-testing and simulated players; tune them as data comes in.
+
 Games other than Law use the shared page `core/games/game.html` and the shared
 engine `static/js/minigame.js`; `script` is the game's own file.
 """
@@ -14,6 +19,7 @@ MINIGAMES = {
         "title": "Library Stack",
         "template": "core/games/law_stack.html",
         "credits_label": "Law credits",
+        "pass_score": 20,
         # 45 s round; 1 point per book, 2 for a perfect drop; at most ~1 drop/s.
         "max_score": 100,
     },
@@ -27,6 +33,7 @@ MINIGAMES = {
         "over_title": "That's a wrap on the set",
         "credits_label": "SOM credits",
         "has_sound": True,
+        "pass_score": 60,
         # 40 s of music at 120 bpm: at most 80 notes, at most 2 points x2 streak = 4 each.
         "max_score": 320,
     },
@@ -39,6 +46,7 @@ MINIGAMES = {
         "controls": "Tap or click a bucket, or press keys 1–5.",
         "over_title": "Sap season's over",
         "credits_label": "Environment credits",
+        "pass_score": 80,
         # 5 trees; fastest fill is ~1.9 s per bucket; 3 points per full bucket:
         # 45 / 1.9 x 3 x 5 ~ 355.
         "max_score": 400,
@@ -65,6 +73,7 @@ MINIGAMES = {
         "controls": "Drag with your mouse or finger.",
         "over_title": "Scrubbing out",
         "credits_label": "Medicine credits",
+        "pass_score": 100,
         # Each incision: <= 9 stitches x 2 + 5 bonus = 23; a very fast hand
         # needs ~1.5 s plus the 0.8 s pause: 45 / 2.3 x 23 ~ 450.
         "max_score": 600,
@@ -78,6 +87,7 @@ MINIGAMES = {
         "controls": "Tap or click a piece, or press Space when it's in the light.",
         "over_title": "Curtain down!",
         "credits_label": "Drama credits",
+        "pass_score": 40,
         # 45 s round; the rack never brings more than one piece per 0.6 s, so at
         # most 75 pieces. Even if every one were needed: 75 x 2 points, plus an
         # outfit (3+ pieces) at most every 3 pieces with a bonus of at most 11:
@@ -93,6 +103,7 @@ MINIGAMES = {
         "controls": "Tap or click the differences in either painting.",
         "over_title": "The gallery is closing",
         "credits_label": "Art credits",
+        "pass_score": 50,
         # Each painting: <= 5 differences x 3 + a speed bonus of <= 15 = 30, and
         # it needs the 1.5 s pause plus one tap per difference. A simulated
         # superhuman who finds a difference every 0.3 s scores ~530 in 50 s

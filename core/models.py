@@ -72,3 +72,25 @@ class AdvisorTip(models.Model):
 
     def __str__(self):
         return f"{self.user} tip at {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Graduation(models.Model):
+    """A player who has passed all six schools. Ranked on the leaderboard.
+
+    `total_credits` is kept up to date as a graduate keeps playing; `graduated_at`
+    never changes. The diploma citation is written by the LLM once and stored here.
+    """
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="graduation")
+    graduated_at = models.DateTimeField(auto_now_add=True)
+    total_credits = models.PositiveIntegerField(default=0)
+    citation = models.TextField(blank=True)
+    citation_model = models.CharField(max_length=100, blank=True)
+    citation_attempted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-total_credits", "graduated_at"]
+        indexes = [models.Index(fields=["-total_credits", "graduated_at"])]
+
+    def __str__(self):
+        return f"{self.user} graduated {self.graduated_at:%Y-%m-%d} with {self.total_credits} credits"

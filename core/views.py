@@ -13,13 +13,16 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import ai
+from . import ai, progress
 from .forms import ProfileForm, SignupForm
 from .minigames import MINIGAMES
 from .models import AdvisorTip, GameScore, Profile
-from .schools import LOCATION_ICONS, LOCATION_NAMES, LOCATIONS, MAP_PINS, SOCIAL_SLUGS
+from .schools import LOCATION_ICONS, LOCATION_NAMES, LOCATIONS, MAP_PINS, SCHOOL_NAMES, SOCIAL_SLUGS
 
 logger = logging.getLogger(__name__)
+
+# After a failed diploma citation, wait this long before asking the LLM again.
+CITATION_RETRY_AFTER = timedelta(hours=1)
 
 
 def _credits_by_school(user):
@@ -39,13 +42,17 @@ def _tips_left_today(user):
 @login_required
 def dashboard(request):
     profile = Profile.objects.filter(user=request.user).first()
-    credits = _credits_by_school(request.user)
+    results = progress.results_by_place(request.user)
+    passed = progress.passed_schools(results)
     tiles = [
         {
             "slug": slug,
             "name": name,
             "icon": LOCATION_ICONS[slug],
-            "credits": credits.get(slug, 0),
+            "credits": results.get(slug, {}).get("total", 0),
+            "best": results.get(slug, {}).get("best", 0),
+            "pass_score": MINIGAMES.get(slug, {}).get("pass_score"),
+            "is_passed": slug in passed,
             "is_home": profile is not None and profile.home_school == slug,
             "has_game": slug in MINIGAMES,
             "is_social": slug in SOCIAL_SLUGS,
@@ -56,6 +63,9 @@ def dashboard(request):
     context = {
         "profile": profile,
         "tiles": tiles,
+        "passed_count": len(passed),
+        "school_count": len(progress.SCHOOL_SLUGS),
+        "can_graduate": len(passed) == len(progress.SCHOOL_SLUGS),
         "latest_tip": AdvisorTip.objects.filter(user=request.user).order_by("-created_at").first(),
         "tips_left": _tips_left_today(request.user),
     }
@@ -72,7 +82,7 @@ def advisor_tip(request):
 
     profile = Profile.objects.filter(user=request.user).first()
     try:
-        text = ai.advisor_tip(profile, _credits_by_school(request.user))
+        text = ai.advisor_tip(profile, _credits_by_school(request.user), progress.results_by_place(request.user))
     except ai.AdvisorUnavailable:
         messages.error(request, "The Dean is out of the office right now. Please try again later.")
         return redirect("dashboard")
@@ -125,8 +135,53 @@ def submit_score(request, school):
         return JsonResponse({"error": f"Score must be a whole number from 0 to {game['max_score']}."}, status=400)
 
     GameScore.objects.create(user=request.user, school=school, score=score)
-    total = GameScore.objects.filter(user=request.user, school=school).aggregate(total=Sum("score"))["total"]
-    return JsonResponse({"saved": True, "score": score, "school_credits": total})
+    results = progress.results_by_place(request.user)
+    graduation = progress.update_graduation(request.user, results)
+    return JsonResponse({
+        "saved": True,
+        "score": score,
+        "school_credits": results[school]["total"],
+        "passed": progress.has_passed(school, results),
+        "graduated": graduation is not None,
+    })
+
+
+@login_required
+def graduation(request):
+    """The diploma. Only for players who have passed all six schools."""
+    results = progress.results_by_place(request.user)
+    grad = progress.update_graduation(request.user, results)
+    if grad is None:
+        left = len(progress.SCHOOL_SLUGS) - len(progress.passed_schools(results))
+        messages.info(request, f"Not yet! Pass {left} more school{'s' if left != 1 else ''} to graduate.")
+        return redirect("dashboard")
+
+    profile = Profile.objects.filter(user=request.user).first()
+    now = timezone.now()
+    if not grad.citation and (grad.citation_attempted_at is None or now - grad.citation_attempted_at >= CITATION_RETRY_AFTER):
+        try:
+            grad.citation = ai.diploma_citation(request.user.username, profile, results)
+            grad.citation_model = settings.OPENROUTER_MODEL
+        except ai.AdvisorUnavailable:
+            pass                                 # core.ai logs it; the fallback citation is shown
+        grad.citation_attempted_at = now
+        grad.save(update_fields=["citation", "citation_model", "citation_attempted_at"])
+
+    rows = [
+        {
+            "school": SCHOOL_NAMES[slug],
+            "game": MINIGAMES[slug]["title"],
+            "best": results[slug]["best"],
+            "pass_score": MINIGAMES[slug]["pass_score"],
+        }
+        for slug in progress.SCHOOL_SLUGS
+    ]
+    return render(request, "core/graduation.html", {
+        "graduation": grad,
+        "profile": profile,
+        "rows": rows,
+        "citation": grad.citation or ai.FALLBACK_CITATION,
+    })
 
 
 def signup(request):

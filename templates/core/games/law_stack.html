@@ -8,6 +8,7 @@
   <p class="eyebrow">Law School · Lillian Goldman Law Library</p>
   <h1>{{ game.title }}</h1>
   <p class="intro">Finals week, and the casebooks won't shelve themselves. Drop each book onto the pile: whatever hangs over the edge falls off. You have 45 seconds. A perfectly lined-up book is worth double.</p>
+  {% if game.pass_score %}<p class="pass-mark">Pass mark: score <strong>{{ game.pass_score }}</strong> in one round{% if best_score >= game.pass_score %} · <span class="pass-done">★ You've passed</span>{% endif %}</p>{% endif %}
 
   <div id="law-stack" class="game-shell"
        data-score-url="{% url 'submit_score' school_slug %}"

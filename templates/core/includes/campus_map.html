@@ -64,8 +64,8 @@ Pin positions live in core/schools.py (MAP_PINS).
 
     <!-- School pins -->
     {% for tile in tiles %}
-      <a href="{% url 'play_school' tile.slug %}" class="map-pin{% if tile.is_home %} is-home{% endif %}{% if tile.has_game %} has-game{% endif %}{% if tile.is_social %} is-social{% endif %}"
-         aria-label="{{ tile.name }}: {{ tile.credits }} credit{{ tile.credits|pluralize }}{% if tile.is_home %}, your home school{% endif %}{% if tile.has_game %}, minigame open{% endif %}">
+      <a href="{% url 'play_school' tile.slug %}" class="map-pin{% if tile.is_home %} is-home{% endif %}{% if tile.is_passed %} is-passed{% endif %}{% if tile.has_game %} has-game{% endif %}{% if tile.is_social %} is-social{% endif %}"
+         aria-label="{{ tile.name }}: {{ tile.credits }} credit{{ tile.credits|pluralize }}{% if tile.is_home %}, your home school{% endif %}{% if tile.is_passed %}, passed{% endif %}{% if tile.has_game %}, minigame open{% endif %}">
         <g transform="translate({{ tile.pin.x }} {{ tile.pin.y }})">
           <path class="pin-marker" d="M0 0 C -6 -10 -14 -16 -14 -26 A 14 14 0 1 1 14 -26 C 14 -16 6 -10 0 0 Z"/>
           <circle class="pin-dot" cy="-26" r="5"/>
@@ -73,13 +73,13 @@ Pin positions live in core/schools.py (MAP_PINS).
             <g transform="translate(-20 -44)">
               <rect class="pin-label" x="-152" width="152" height="40" rx="6"/>
               <text class="pin-name" x="-142" y="18">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
-              <text class="pin-credits" x="-142" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
+              <text class="pin-credits" x="-142" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.is_passed %} · ✓ passed{% elif tile.has_game %} · play{% endif %}</text>
             </g>
           {% else %}
             <g transform="translate(20 -44)">
               <rect class="pin-label" width="152" height="40" rx="6"/>
               <text class="pin-name" x="10" y="18">{{ tile.name }}{% if tile.is_home %} ★{% endif %}</text>
-              <text class="pin-credits" x="10" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · play{% endif %}</text>
+              <text class="pin-credits" x="10" y="33">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.is_passed %} · ✓ passed{% elif tile.has_game %} · play{% endif %}</text>
             </g>
           {% endif %}
         </g>
@@ -87,7 +87,7 @@ Pin positions live in core/schools.py (MAP_PINS).
     {% endfor %}
   </svg>
   </div>
-  <figcaption>Central New Haven, simplified. ★ marks your home school, and gold pins have a game to play. Tap a place to visit.<span class="map-swipe-hint"> Swipe to see the whole map.</span></figcaption>
+  <figcaption>Central New Haven, simplified. ★ marks your home school. Green pins are schools you've passed, and gold pins have a game to play. Tap a place to visit.<span class="map-swipe-hint"> Swipe to see the whole map.</span></figcaption>
 </figure>
 <script>
   // On narrow screens the map is wider than the screen; start it centered on campus.
