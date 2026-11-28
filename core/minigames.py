@@ -84,4 +84,19 @@ MINIGAMES = {
         # 150 + 25 x 11 = 425.
         "max_score": 450,
     },
+    "art": {
+        "title": "Spot the Forgery",
+        "template": "core/games/game.html",
+        "script": "js/games/spot_forgery.js",
+        "place": "School of Art · Green Hall gallery",
+        "intro": "Someone has swapped a masterpiece for a fake. Compare the original with the forgery and tap every difference: a changed color, a moved or resized shape, or a missing one. A wrong tap costs 2 points. Expose the forgery fast for a bonus, and each new painting is subtler. You have 50 seconds.",
+        "controls": "Tap or click the differences in either painting.",
+        "over_title": "The gallery is closing",
+        "credits_label": "Art credits",
+        # Each painting: <= 5 differences x 3 + a speed bonus of <= 15 = 30, and
+        # it needs the 1.5 s pause plus one tap per difference. A simulated
+        # superhuman who finds a difference every 0.3 s scores ~530 in 50 s
+        # (a very fast human, 1 s per find, ~230), so 600 leaves headroom.
+        "max_score": 600,
+    },
 }
