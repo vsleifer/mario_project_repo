@@ -3,18 +3,29 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102b3f">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00356b">
   <title>{% block title %}Grad School Party{% endblock %}</title>
+  {# Web fonts are optional: if they can't load (offline), site.css falls back to system fonts. #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Graduate&family=Source+Sans+3:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
 </head>
-<body>
+<body{% if user.is_authenticated %} class="has-tabbar"{% endif %}>
   <header class="topbar">
     <a class="wordmark" href="{% url 'dashboard' %}">Grad School <span>Party</span></a>
     {% if user.is_authenticated %}
+      <nav class="topnav" aria-label="Main">
+        <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Map</a>
+        <a href="{% url 'edit_profile' %}"{% if request.resolver_match.url_name == "edit_profile" %} aria-current="page"{% endif %}>Profile</a>
+      </nav>
       <div class="account-actions">
-        <span class="account-name">{{ user.username }}</span>
-        <form method="post" action="{% url 'logout' %}">
+        <a class="account-chip" href="{% url 'edit_profile' %}">
+          <span class="account-avatar" aria-hidden="true">{{ user.profile.avatar_emoji|default:"🎓" }}</span>
+          <span class="account-name">{{ user.username }}</span>
+        </a>
+        <form class="logout-form" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <button class="text-button" type="submit">Log out</button>
         </form>
@@ -26,6 +37,18 @@
   <main class="page-shell">
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">Yale MGT 656 · Sprint 2</footer>
+  <footer class="site-footer">Yale MGT 656 · Team wandering-shape</footer>
+  {% if user.is_authenticated %}
+    {# Phone-only navigation, within thumb reach. Hidden on wider screens by site.css. #}
+    <nav class="tabbar" aria-label="Main">
+      <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}><span aria-hidden="true">🗺️</span>Map</a>
+      <a href="{% url 'dashboard' %}#dean"><span aria-hidden="true">🐶</span>Dean</a>
+      <a href="{% url 'edit_profile' %}"{% if request.resolver_match.url_name == "edit_profile" %} aria-current="page"{% endif %}><span aria-hidden="true">{{ user.profile.avatar_emoji|default:"🎓" }}</span>Profile</a>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit"><span aria-hidden="true">👋</span>Log out</button>
+      </form>
+    </nav>
+  {% endif %}
 </body>
 </html>

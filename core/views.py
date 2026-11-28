@@ -17,7 +17,7 @@ from . import ai
 from .forms import ProfileForm, SignupForm
 from .minigames import MINIGAMES
 from .models import AdvisorTip, GameScore, Profile
-from .schools import LOCATION_NAMES, LOCATIONS, MAP_PINS, SOCIAL_SLUGS
+from .schools import LOCATION_ICONS, LOCATION_NAMES, LOCATIONS, MAP_PINS, SOCIAL_SLUGS
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ def dashboard(request):
         {
             "slug": slug,
             "name": name,
+            "icon": LOCATION_ICONS[slug],
             "credits": credits.get(slug, 0),
             "is_home": profile is not None and profile.home_school == slug,
             "has_game": slug in MINIGAMES,
