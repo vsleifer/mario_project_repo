@@ -71,6 +71,20 @@ python manage.py create_fake_graders
 
 The command uses Django's password hashing, never prints passwords, and skips usernames that already exist, so rerunning it is safe. Existing account passwords are not changed.
 
+## Demo Data
+
+**Run this after any database reset** (and once on each new environment):
+
+```sh
+python manage.py seed
+```
+
+It creates the grader accounts from `GRADER_ACCOUNTS_JSON` (skipped with a note if that's unset) and five clearly fake demo players, `demo-ana` to `demo-eli`, with profiles and game scores. Two of them have graduated, so the leaderboards and the graduating class aren't empty. Demo players have no usable password, so nobody can log in as them. Rerunning it is safe: it skips players that already exist and never changes passwords or scores. It never creates A/B test events.
+
+## Health Check
+
+`GET /healthz` returns `{"status": "ok", "database": "ok"}` with HTTP 200 when the app can query the database, or HTTP 503 with `"database": "error"` when it can't (the error is logged to stdout). It needs no login and shows no secrets or version details. Render's **Health Check Path** is set to `/healthz` on staging and production, so Render won't switch traffic to a deploy whose database connection is broken.
+
 ## Tests
 
 Run the test suite against the PostgreSQL database configured by `DATABASE_URL`:
@@ -79,7 +93,7 @@ Run the test suite against the PostgreSQL database configured by `DATABASE_URL`:
 python manage.py test
 ```
 
-The tests cover signup, login/logout, dashboard access control, user persistence, repeatable grader creation, profiles and the campus map, the minigame score endpoint (range, login, and CSRF checks), the AI advisor, and the A/B page, event counts, and stats response. OpenRouter is always mocked, so the tests make no network calls. Django creates and removes a separate test database automatically.
+The tests cover signup, login/logout, dashboard access control, user persistence, repeatable grader creation, profiles and the campus map, the minigame score endpoint (range, login, and CSRF checks), the AI advisor, graduation and the leaderboards, the health check, the repeatable seed command, and the A/B page, event counts, and stats response. OpenRouter is always mocked, so the tests make no network calls. Django creates and removes a separate test database automatically.
 
 ## Deployment
 
