@@ -18,6 +18,7 @@
     {% if user.is_authenticated %}
       <nav class="topnav" aria-label="Main">
         <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Map</a>
+        <a href="{% url 'leaderboard' %}"{% if request.resolver_match.url_name == "leaderboard" %} aria-current="page"{% endif %}>Leaderboard</a>
         <a href="{% url 'edit_profile' %}"{% if request.resolver_match.url_name == "edit_profile" %} aria-current="page"{% endif %}>Profile</a>
       </nav>
       <div class="account-actions">
@@ -42,6 +43,7 @@
     {# Phone-only navigation, within thumb reach. Hidden on wider screens by site.css. #}
     <nav class="tabbar" aria-label="Main">
       <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}><span aria-hidden="true">🗺️</span>Map</a>
+      <a href="{% url 'leaderboard' %}"{% if request.resolver_match.url_name == "leaderboard" %} aria-current="page"{% endif %}><span aria-hidden="true">🏆</span>Ranks</a>
       <a href="{% url 'dashboard' %}#dean"><span aria-hidden="true">🐶</span>Dean</a>
       <a href="{% url 'edit_profile' %}"{% if request.resolver_match.url_name == "edit_profile" %} aria-current="page"{% endif %}><span aria-hidden="true">{{ user.profile.avatar_emoji|default:"🎓" }}</span>Profile</a>
       <form method="post" action="{% url 'logout' %}">

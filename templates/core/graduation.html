@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Your diploma · Grad School Party{% endblock %}
+
+{% block content %}
+<section class="dashboard graduation-page">
+  <p class="eyebrow">Commencement</p>
+  <h1>Congratulations, graduate!</h1>
+
+  <article class="diploma" aria-labelledby="diploma-title">
+    <p class="diploma-school">Grad School Party University</p>
+    <p class="diploma-small">By authority of the Dean and the Gryphon's bartender, hereby confers upon</p>
+    <p class="diploma-name" id="diploma-title">
+      {% if profile %}<span aria-hidden="true">{{ profile.avatar_emoji }}</span> {% endif %}{{ user.username }}
+    </p>
+    <p class="diploma-small">the degree of</p>
+    <p class="diploma-degree">Doctor of Partying</p>
+    {% if profile %}<p class="diploma-small">of the {{ profile.get_home_school_display }} school, with all the rights and snacks thereto</p>{% endif %}
+
+    <blockquote class="diploma-citation">
+      <p>{{ citation }}</p>
+    </blockquote>
+
+    <table class="diploma-scores">
+      <caption>Transcript</caption>
+      <thead>
+        <tr><th scope="col">School</th><th scope="col">Game</th><th scope="col">Best</th><th scope="col">Pass</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr><th scope="row">{{ row.school }}</th><td>{{ row.game }}</td><td>{{ row.best }}</td><td>{{ row.pass_score }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <footer class="diploma-footer">
+      <div>
+        <p class="diploma-signature">Dean Dan</p>
+        <p class="diploma-small">Dean of Partying</p>
+      </div>
+      {% include "core/includes/dean_dan.html" with dan_class="diploma-seal" %}
+      <div>
+        <p class="diploma-signature">{{ graduation.graduated_at|date:"F j, Y" }}</p>
+        <p class="diploma-small">{{ graduation.total_credits }} total credits</p>
+      </div>
+    </footer>
+  </article>
+
+  <div class="diploma-actions">
+    <button class="primary-button" type="button" onclick="window.print()">Print diploma</button>
+    <a href="{% url 'dashboard' %}">Back to the campus map</a>
+  </div>
+</section>
+{% endblock %}

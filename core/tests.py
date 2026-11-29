@@ -15,7 +15,8 @@ from django.utils import timezone
 from . import ai
 from .ai import AdvisorUnavailable
 from .minigames import MINIGAMES
-from .models import AdvisorTip, GameScore, Profile
+from .models import AdvisorTip, GameScore, Graduation, Profile
+from .progress import SCHOOL_SLUGS, results_by_place
 from .schools import LOCATIONS
 
 User = get_user_model()
@@ -414,7 +415,9 @@ class LawMinigameTests(TestCase):
     def test_valid_score_is_saved_with_user_school_and_time(self):
         response = self.post_score({"score": 12})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"saved": True, "score": 12, "school_credits": 12})
+        self.assertEqual(
+            response.json(), {"saved": True, "score": 12, "school_credits": 12, "passed": False, "graduated": False}
+        )
 
         saved = GameScore.objects.get(user=self.user)
         self.assertEqual((saved.school, saved.score), ("law", 12))
@@ -554,3 +557,226 @@ class MoreMinigamesTests(TestCase):
         self.client.post(reverse("advisor_tip"))
         prompt = mock_completion.call_args.args[0][-1]["content"]
         self.assertIn("Gryphon's Pub: 4", prompt)
+
+
+class DeanUsesResultsTests(TestCase):
+    """Story #25: the Dean's prompt includes my best and most recent score at each game."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="advisee", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        self.client.force_login(self.user)
+
+    @patch("core.ai.request_completion", return_value="Nice Library Stack run!")
+    def test_prompt_has_best_and_latest_scores_and_pass_marks(self, mock_completion):
+        GameScore.objects.create(user=self.user, school="law", score=25)
+        GameScore.objects.create(user=self.user, school="law", score=9)
+        GameScore.objects.create(user=self.user, school="drama", score=12)
+        self.client.post(reverse("advisor_tip"))
+
+        system, user_prompt = (m["content"] for m in mock_completion.call_args.args[0])
+        self.assertIn("mention one specific result", system)
+        self.assertIn("Library Stack (Law): best 25, most recent 9, pass mark 20 (passed)", user_prompt)
+        self.assertIn("Quick Change (Drama): best 12, most recent 12, pass mark 40 (not passed yet)", user_prompt)
+        self.assertIn("Not played yet: SOMchella (SOM)", user_prompt)
+
+    @patch("core.ai.request_completion", return_value="Start anywhere!")
+    def test_prompt_works_with_no_scores(self, mock_completion):
+        response = self.client.post(reverse("advisor_tip"), follow=True)
+        self.assertContains(response, "Start anywhere!")
+        self.assertIn("Minigame results: none yet.", mock_completion.call_args.args[0][-1]["content"])
+
+
+class GraduationTests(TestCase):
+    """Story #34: passing scores, graduating, and the AI diploma citation (OpenRouter always mocked)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="grad", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.user, home_school="drama", avatar="fox")
+        self.client.force_login(self.user)
+
+    def pass_schools(self, slugs):
+        for slug in slugs:
+            GameScore.objects.create(user=self.user, school=slug, score=MINIGAMES[slug]["pass_score"])
+
+    def post_score(self, slug, score):
+        url = reverse("submit_score", args=[slug])
+        return self.client.post(url, json.dumps({"score": score}), content_type="application/json")
+
+    def test_each_school_has_its_own_passing_score_and_gryphons_has_none(self):
+        for slug in SCHOOL_SLUGS:
+            self.assertLess(0, MINIGAMES[slug]["pass_score"])
+            self.assertLess(MINIGAMES[slug]["pass_score"], MINIGAMES[slug]["max_score"])
+        self.assertNotIn("pass_score", MINIGAMES["gryphons"])
+
+    def test_passing_is_judged_on_the_best_single_round(self):
+        bar = MINIGAMES["law"]["pass_score"]
+        self.assertFalse(self.post_score("law", bar - 1).json()["passed"])
+        self.assertFalse(self.post_score("law", 1).json()["passed"])   # credits add up, but no round passed
+        self.assertTrue(self.post_score("law", bar).json()["passed"])
+
+    def test_results_have_total_best_and_latest(self):
+        for score in [5, 30, 12]:
+            GameScore.objects.create(user=self.user, school="som", score=score)
+        self.assertEqual(results_by_place(self.user)["som"], {"total": 47, "best": 30, "latest": 12})
+
+    def test_map_shows_passed_schools_and_how_many_are_left(self):
+        self.pass_schools(["law", "som"])
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "<strong>2 of 6</strong> schools passed")
+        tiles = {t["slug"]: t for t in response.context["tiles"]}
+        self.assertTrue(tiles["law"]["is_passed"])
+        self.assertFalse(tiles["art"]["is_passed"])
+        self.assertContains(response, "map-pin is-passed", count=2)
+        self.assertNotContains(response, reverse("graduation"))
+
+    def test_graduation_page_is_not_available_before_passing_all_six(self):
+        self.pass_schools(SCHOOL_SLUGS[:-1])
+        response = self.client.get(reverse("graduation"), follow=True)
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertContains(response, "Pass 1 more school to graduate")
+        self.assertFalse(Graduation.objects.exists())
+
+    def test_graduation_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("graduation"))
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('graduation')}")
+
+    @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
+    def test_final_pass_graduates_and_saves_date_and_total_credits(self, _mock):
+        self.pass_schools(SCHOOL_SLUGS[:-1])
+        last = SCHOOL_SLUGS[-1]
+        response = self.post_score(last, MINIGAMES[last]["pass_score"])
+        self.assertTrue(response.json()["graduated"])
+        graduation = Graduation.objects.get(user=self.user)
+        expected = sum(MINIGAMES[slug]["pass_score"] for slug in SCHOOL_SLUGS)
+        self.assertEqual(graduation.total_credits, expected)
+        self.assertIsNotNone(graduation.graduated_at)
+
+        # Playing on keeps the total current but not the graduation date.
+        first_date = graduation.graduated_at
+        self.post_score("gryphons", 10)
+        graduation.refresh_from_db()
+        self.assertEqual(graduation.total_credits, expected + 10)
+        self.assertEqual(graduation.graduated_at, first_date)
+
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, reverse("graduation"))
+
+    @override_settings(OPENROUTER_API_KEY="test-key", OPENROUTER_MODEL="test/model")
+    @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
+    def test_diploma_shows_details_and_the_citation_is_generated_once(self, mock_completion):
+        self.pass_schools(SCHOOL_SLUGS)
+        for _ in range(2):
+            response = self.client.get(reverse("graduation"))
+        self.assertEqual(mock_completion.call_count, 1)
+        graduation = Graduation.objects.get(user=self.user)
+        self.assertEqual(graduation.citation, "Behold a legend of Library Stack.")
+        self.assertEqual(graduation.citation_model, "test/model")
+        for text in ["grad", "🦊", "Drama", "Behold a legend of Library Stack.", "Spot the Forgery", "Doctor of Partying"]:
+            self.assertContains(response, text)
+        prompt = mock_completion.call_args.args[0][-1]["content"]
+        self.assertIn("The graduate is grad.", prompt)
+        self.assertIn("Library Stack (Law): best 20", prompt)
+
+    def test_llm_failure_shows_fallback_logs_and_retries_later(self):
+        self.pass_schools(SCHOOL_SLUGS)
+        with patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom")) as mock_completion:
+            with self.assertLogs("core.ai", level="WARNING"):
+                response = self.client.get(reverse("graduation"))
+            self.assertContains(response, ai.FALLBACK_CITATION)
+            self.client.get(reverse("graduation"))          # within the hour: no new LLM call
+            self.assertEqual(mock_completion.call_count, 1)
+        self.assertEqual(Graduation.objects.get().citation, "")
+
+        Graduation.objects.update(citation_attempted_at=timezone.now() - timedelta(hours=2))
+        with patch("core.ai.request_completion", return_value="Finally, a citation.") as mock_completion:
+            response = self.client.get(reverse("graduation"))
+        self.assertContains(response, "Finally, a citation.")
+        self.assertEqual(Graduation.objects.get().citation, "Finally, a citation.")
+
+    @override_settings(OPENROUTER_API_KEY="")
+    @patch("core.ai.urllib.request.urlopen")
+    def test_missing_key_shows_fallback_without_a_network_call(self, mock_urlopen):
+        self.pass_schools(SCHOOL_SLUGS)
+        with self.assertLogs("core.ai", level="WARNING"):
+            response = self.client.get(reverse("graduation"))
+        self.assertContains(response, ai.FALLBACK_CITATION)
+        mock_urlopen.assert_not_called()
+
+
+class LeaderboardTests(TestCase):
+    """Story #35: graduation ranking and per-game top 10s, without one query per player."""
+
+    def setUp(self):
+        self.me = User.objects.create_user(username="me", email="me@example.com", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.me, home_school="law", avatar="owl")
+        self.client.force_login(self.me)
+
+    def player(self, name, avatar="fox"):
+        user = User.objects.create_user(username=name, email=f"{name}@example.com")
+        Profile.objects.create(user=user, home_school="som", avatar=avatar)
+        return user
+
+    def graduate(self, user, credits, days_ago):
+        grad = Graduation.objects.create(user=user, total_credits=credits)
+        Graduation.objects.filter(pk=grad.pk).update(graduated_at=timezone.now() - timedelta(days=days_ago))
+
+    def test_requires_login_and_is_linked_from_the_dashboard(self):
+        self.assertContains(self.client.get(reverse("dashboard")), reverse("leaderboard"))
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("leaderboard")).status_code, 302)
+
+    def test_graduates_rank_by_credits_then_earliest_graduation(self):
+        early, late, top = self.player("early"), self.player("late"), self.player("top")
+        self.graduate(late, 500, days_ago=1)
+        self.graduate(early, 500, days_ago=3)      # same credits, graduated first: ranks higher
+        self.graduate(top, 900, days_ago=0)
+        graduates = self.client.get(reverse("leaderboard")).context["graduates"]
+        self.assertEqual([g["username"] for g in graduates], ["top", "early", "late"])
+        self.assertEqual([g["position"] for g in graduates], [1, 2, 3])
+
+    def test_game_boards_use_each_players_best_round_and_ties_share_a_rank(self):
+        ana, bo, cy = self.player("ana"), self.player("bo"), self.player("cy")
+        for user, scores in [(ana, [10, 40]), (bo, [40]), (cy, [55, 5]), (self.me, [12])]:
+            for score in scores:
+                GameScore.objects.create(user=user, school="drama", score=score)
+        response = self.client.get(reverse("leaderboard"))
+        drama = next(b for b in response.context["boards"] if b["slug"] == "drama")
+        self.assertEqual(
+            [(r["rank"], r["username"], r["best"]) for r in drama["rows"]],
+            [(1, "cy", 55), (2, "ana", 40), (2, "bo", 40), (4, "me", 12)],
+        )
+        art = next(b for b in response.context["boards"] if b["slug"] == "art")
+        self.assertEqual(art["rows"], [])
+        self.assertContains(response, "No scores yet")
+
+    def test_each_board_shows_only_the_top_ten(self):
+        for i in range(12):
+            GameScore.objects.create(user=self.player(f"p{i:02d}"), school="law", score=i)
+        law = next(b for b in self.client.get(reverse("leaderboard")).context["boards"] if b["slug"] == "law")
+        self.assertEqual(len(law["rows"]), 10)
+        self.assertEqual(law["rows"][0]["best"], 11)
+
+    def test_my_rows_are_highlighted_and_no_emails_are_shown(self):
+        GameScore.objects.create(user=self.me, school="som", score=30)
+        self.graduate(self.me, 300, days_ago=0)
+        response = self.client.get(reverse("leaderboard"))
+        self.assertContains(response, 'class="is-me"', count=2)
+        self.assertContains(response, "🦉")
+        self.assertNotContains(response, "@example.com")
+
+    def test_query_count_does_not_grow_with_the_number_of_players(self):
+        def add_players(prefix, count):
+            for i in range(count):
+                user = self.player(f"{prefix}{i}")
+                self.graduate(user, 100 + i, days_ago=i)
+                for slug in ["law", "som", "drama"]:
+                    GameScore.objects.create(user=user, school=slug, score=i + 1)
+
+        add_players("a", 3)
+        with self.assertNumQueries(5) as few:      # session, user, my profile (nav), graduates, game boards
+            self.client.get(reverse("leaderboard"))
+        add_players("b", 20)
+        with self.assertNumQueries(len(few.captured_queries)):
+            self.client.get(reverse("leaderboard"))

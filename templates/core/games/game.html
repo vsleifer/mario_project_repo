@@ -8,6 +8,7 @@
   <p class="eyebrow">{{ game.place }}</p>
   <h1>{{ game.title }}</h1>
   <p class="intro">{{ game.intro }}</p>
+  {% if game.pass_score %}<p class="pass-mark">Pass mark: score <strong>{{ game.pass_score }}</strong> in one round{% if best_score >= game.pass_score %} · <span class="pass-done">★ You've passed</span>{% endif %}</p>{% endif %}
 
   <div id="minigame" class="game-shell"
        data-score-url="{% url 'submit_score' school_slug %}"
