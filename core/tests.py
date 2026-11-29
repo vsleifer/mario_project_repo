@@ -8,14 +8,16 @@ from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db import OperationalError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from . import ai
 from .ai import AdvisorUnavailable
+from .management.commands.seed import DEMO_PLAYERS
 from .minigames import MINIGAMES
-from .models import AdvisorTip, GameScore, Graduation, Profile
+from .models import ABEvent, AdvisorTip, GameScore, Graduation, Profile
 from .progress import SCHOOL_SLUGS, results_by_place
 from .schools import LOCATIONS
 
@@ -780,3 +782,82 @@ class LeaderboardTests(TestCase):
         add_players("b", 20)
         with self.assertNumQueries(len(few.captured_queries)):
             self.client.get(reverse("leaderboard"))
+
+
+class HealthCheckTests(TestCase):
+    def test_healthy_returns_ok_without_login(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "database": "ok"})
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_answers_even_for_an_unknown_host(self):
+        # Render's checker may not send the public hostname; ALLOWED_HOSTS must not reject it.
+        response = self.client.get("/healthz", HTTP_HOST="10.0.0.7:10000")
+        self.assertEqual(response.status_code, 200)
+
+    def test_database_down_returns_503_and_logs(self):
+        with (
+            patch("core.health.connection.cursor", side_effect=OperationalError("connection refused")),
+            self.assertLogs("core.health", level="ERROR") as logs,
+        ):
+            response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "error", "database": "error"})
+        self.assertNotIn("connection refused", response.content.decode())
+        self.assertIn("database is unreachable", logs.output[0])
+
+
+class SeedCommandTests(TestCase):
+    def run_seed(self, env=None):
+        output = StringIO()
+        with patch.dict(os.environ, env or {}, clear=False):
+            if env is None:
+                os.environ.pop("GRADER_ACCOUNTS_JSON", None)
+            call_command("seed", stdout=output)
+        return output.getvalue()
+
+    def test_creates_demo_players_scores_and_a_graduate(self):
+        self.run_seed()
+        names = [p["username"] for p in DEMO_PLAYERS]
+        self.assertEqual(User.objects.filter(username__in=names).count(), len(names))
+        self.assertEqual(Profile.objects.filter(user__username__in=names).count(), len(names))
+        self.assertTrue(GameScore.objects.filter(user__username="demo-eli").exists())
+        graduates = set(Graduation.objects.values_list("user__username", flat=True))
+        self.assertIn("demo-ana", graduates)
+        self.assertNotIn("demo-eli", graduates)
+        for user in User.objects.filter(username__in=names):
+            self.assertFalse(user.has_usable_password())
+        for score in GameScore.objects.all():
+            self.assertLessEqual(score.score, MINIGAMES[score.school]["max_score"])
+
+    def test_running_twice_creates_no_duplicates(self):
+        self.run_seed()
+        counts = (User.objects.count(), Profile.objects.count(), GameScore.objects.count(), Graduation.objects.count())
+        output = self.run_seed()
+        self.assertEqual(
+            (User.objects.count(), Profile.objects.count(), GameScore.objects.count(), Graduation.objects.count()),
+            counts,
+        )
+        self.assertIn("Created 0 demo player(s)", output)
+
+    def test_creates_graders_and_keeps_their_passwords(self):
+        env = {"GRADER_ACCOUNTS_JSON": json.dumps([{"username": "grader-one", "password": "First-pass-123"}])}
+        self.run_seed(env)
+        env = {"GRADER_ACCOUNTS_JSON": json.dumps([{"username": "grader-one", "password": "Changed-pass-456"}])}
+        self.run_seed(env)
+        grader = User.objects.get(username="grader-one")
+        self.assertTrue(grader.check_password("First-pass-123"))
+        self.assertEqual(User.objects.filter(username="grader-one").count(), 1)
+
+    def test_never_creates_ab_events(self):
+        self.run_seed()
+        self.assertEqual(ABEvent.objects.count(), 0)
+
+    def test_demo_players_show_on_the_leaderboard(self):
+        self.run_seed()
+        viewer = User.objects.create_user(username="viewer", password="A-strong-test-password-42")
+        self.client.force_login(viewer)
+        response = self.client.get(reverse("leaderboard"))
+        self.assertContains(response, "demo-ana")
+        self.assertNotContains(response, "No graduates yet")
