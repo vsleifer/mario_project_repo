@@ -783,6 +783,42 @@ class LeaderboardTests(TestCase):
         with self.assertNumQueries(len(few.captured_queries)):
             self.client.get(reverse("leaderboard"))
 
+    def test_ties_at_the_tenth_place_cutoff_break_by_username(self):
+        GameScore.objects.create(user=self.player("zed"), school="law", score=90)
+        for name in ["p11", "p03", "p07", "p01", "p09", "p05", "p10", "p02", "p08", "p04", "p06"]:
+            GameScore.objects.create(user=self.player(name), school="law", score=50)
+        law = next(b for b in self.client.get(reverse("leaderboard")).context["boards"] if b["slug"] == "law")
+        self.assertEqual([r["username"] for r in law["rows"]], ["zed"] + [f"p{i:02d}" for i in range(1, 10)])
+        self.assertEqual([r["rank"] for r in law["rows"]], [1] + [2] * 9)
+
+    def test_boards_match_a_plain_python_ranking(self):
+        # Story #45: the rank-first SQL must give exactly what ranking in Python would.
+        import random
+
+        rng = random.Random(45)
+        players = [self.player(f"u{i:02d}") for i in range(25)]
+        for user in players:
+            for slug in ["law", "som", "drama"]:
+                for _ in range(rng.randint(0, 3)):
+                    GameScore.objects.create(user=user, school=slug, score=rng.randint(0, 12))  # many ties
+        boards = {b["slug"]: b["rows"] for b in self.client.get(reverse("leaderboard")).context["boards"]}
+        for slug in ["law", "som", "drama"]:
+            best = {}
+            for score in GameScore.objects.filter(school=slug).select_related("user"):
+                best[score.user.username] = max(best.get(score.user.username, 0), score.score)
+            ordered = sorted(best.items(), key=lambda item: (-item[1], item[0]))[:10]
+            expected = [(1 + sum(b > score for b in best.values()), name, score) for name, score in ordered]
+            self.assertEqual([(r["rank"], r["username"], r["best"]) for r in boards[slug]], expected, slug)
+
+
+class BenchmarkLeaderboardCommandTests(TestCase):
+    def test_times_both_boards_and_leaves_no_data_behind(self):
+        before = (User.objects.count(), GameScore.objects.count(), Graduation.objects.count())
+        output = StringIO()
+        call_command("benchmark_leaderboard", players=40, rounds=3, repeat=1, stdout=output)
+        self.assertIn("top_scores_by_game: median", output.getvalue())
+        self.assertIn("Rolled back", output.getvalue())
+        self.assertEqual((User.objects.count(), GameScore.objects.count(), Graduation.objects.count()), before)
 
 class HealthCheckTests(TestCase):
     def test_healthy_returns_ok_without_login(self):
