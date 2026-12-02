@@ -332,6 +332,36 @@ class AdvisorTipTests(TestCase):
         self.assertContains(response, "all of today")
         self.assertContains(response, "0 tips left today")
 
+    @override_settings(ADVISOR_DAILY_LIMIT=2)
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_json_tip_returns_text_and_count(self, _mock):
+        response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"tip": "A tip.", "tipsLeft": 1})
+
+    @override_settings(ADVISOR_DAILY_LIMIT=1)
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_json_limit_returns_429_with_message(self, mock_completion):
+        AdvisorTip.objects.create(user=self.user, text="Earlier tip.", model_name="test/model")
+        response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()["tipsLeft"], 0)
+        self.assertIn("all of today's tips", response.json()["error"])
+        mock_completion.assert_not_called()
+
+    @patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom"))
+    def test_json_outage_returns_503_with_message(self, _mock):
+        with self.assertLogs("core.ai", level="WARNING"):
+            response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("out of the office", response.json()["error"])
+        self.assertFalse(AdvisorTip.objects.exists())
+
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_form_post_returns_to_the_dean_card(self, _mock):
+        response = self.client.post(reverse("advisor_tip"))
+        self.assertEqual(response["Location"], reverse("dashboard") + "#dean")
+
     def test_tips_older_than_a_day_do_not_count_toward_the_limit(self):
         old = AdvisorTip.objects.create(user=self.user, text="old", model_name="m")
         AdvisorTip.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=2))

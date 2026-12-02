@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -104,23 +105,42 @@ def dashboard(request):
     return render(request, "core/dashboard.html", context)
 
 
+DEAN_LIMIT_MESSAGE = "The Dean has given you all of today's tips. Come back tomorrow."
+DEAN_OUT_MESSAGE = "The Dean is out of the office right now. Please try again later."
+
+
+def _wants_json(request):
+    return "application/json" in request.headers.get("Accept", "")
+
+
 @login_required
 @require_POST
 def advisor_tip(request):
-    """Ask the AI Dean for a tip. Failures and the daily limit show a message, never an error page."""
+    """Ask the AI Dean for a tip. Failures and the daily limit show a message, never an error page.
+
+    The campus board's tip card asks for JSON; a plain form post comes back to the card (#dean).
+    """
+    wants_json = _wants_json(request)
+    back_to_card = redirect(reverse("dashboard") + "#dean")
     if _tips_left_today(request.user) == 0:
-        messages.info(request, "The Dean has given you all of today's tips. Come back tomorrow.")
-        return redirect("dashboard")
+        if wants_json:
+            return JsonResponse({"error": DEAN_LIMIT_MESSAGE, "tipsLeft": 0}, status=429)
+        messages.info(request, DEAN_LIMIT_MESSAGE)
+        return back_to_card
 
     profile = Profile.objects.filter(user=request.user).first()
     try:
         text = ai.advisor_tip(profile, _credits_by_school(request.user), progress.results_by_place(request.user))
     except ai.AdvisorUnavailable:
-        messages.error(request, "The Dean is out of the office right now. Please try again later.")
-        return redirect("dashboard")
+        if wants_json:
+            return JsonResponse({"error": DEAN_OUT_MESSAGE, "tipsLeft": _tips_left_today(request.user)}, status=503)
+        messages.error(request, DEAN_OUT_MESSAGE)
+        return back_to_card
 
     AdvisorTip.objects.create(user=request.user, text=text, model_name=settings.OPENROUTER_MODEL)
-    return redirect("dashboard")
+    if wants_json:
+        return JsonResponse({"tip": text, "tipsLeft": _tips_left_today(request.user)})
+    return back_to_card
 
 
 @login_required
