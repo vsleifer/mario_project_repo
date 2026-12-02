@@ -31,7 +31,7 @@ LOCATION_NAMES = dict(LOCATIONS)
 DEAN_SPOT = "dean"
 BOARD_SPOTS = [slug for slug, _ in LOCATIONS] + [DEAN_SPOT]
 
-# One emoji per place, shown on its campus-map tile.
+# One emoji per place, shown on its campus-board stop button.
 LOCATION_ICONS = {
     "som": "💼",
     "medicine": "🩺",

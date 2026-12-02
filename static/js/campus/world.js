@@ -256,13 +256,13 @@ export function buildWorld(scene, { rnd, cheap, reducedMotion }) {
     });
   }
 
-  // Clouds: a couple above the board at the back and front, more drifting below the slab.
+  // Clouds drift behind the board: a couple high up, more low down past the slab's edge.
   {
     const clouds = [], above = cheap ? 1 : 2, below = cheap ? 3 : 6;
     for (let i = 0; i < above + below; i++) {
       const isAbove = i < above, c = makeCloud(rnd);
-      const z = isAbove ? (rnd() < 0.5 ? -10.5 - rnd() * 2 : 10 + rnd() * 2) : (rnd() < 0.5 ? -9 - rnd() * 3 : 12 + rnd() * 3);
-      c.position.set(-16 + rnd() * 32, (isAbove ? 5.5 : z > 0 ? -3.6 : -2.6) + rnd() * 0.8, z);
+      const z = isAbove ? -10.5 - rnd() * 2 : -9 - rnd() * 4; // all behind the board, so none drifts across Route 34
+      c.position.set(-16 + rnd() * 32, (isAbove ? 5.5 : -2.6) + rnd() * 0.8, z);
       c.scale.setScalar(isAbove ? 0.8 + rnd() * 0.3 : 1.6);
       world.add(c);
       clouds.push({ c, speed: 0.25 + rnd() * 0.25 });

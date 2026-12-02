@@ -518,7 +518,6 @@ h1 {
   display: block;
 }
 
-.dean,
 .tip-card {
   margin-top: 40px;
   display: grid;
@@ -580,86 +579,6 @@ h1 {
   background: var(--pop);
   color: var(--ink);
   font-size: 12px;
-}
-
-/* School pennants */
-.campus-map {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 18px 16px;
-}
-
-.school-tile {
-  position: relative;
-  min-height: 168px;
-  padding: 20px 18px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border-radius: 6px 6px 0 0;
-  outline: 2px dashed rgb(255 255 255 / 75%);
-  outline-offset: -8px;
-  background: var(--yale);
-  color: var(--surface);
-  text-decoration: none;
-  clip-path: polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%);
-  transition: transform 120ms ease, background 120ms ease;
-}
-
-.campus-map li:nth-child(even) .school-tile {
-  background: var(--blue2);
-}
-
-.school-tile:hover,
-.school-tile:focus-visible {
-  color: var(--surface);
-  background: var(--yale-deep) !important;
-  transform: translateY(-4px) rotate(-1deg);
-}
-
-.school-tile:focus-visible {
-  outline: 3px solid var(--pop);
-  outline-offset: -6px;
-}
-
-.school-icon {
-  font-size: 32px;
-  line-height: 1.1;
-}
-
-.school-name {
-  font-family: var(--varsity);
-  font-size: 21px;
-  letter-spacing: 0.5px;
-  line-height: 1.15;
-  text-transform: uppercase;
-}
-
-.school-credits {
-  color: var(--sky);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.school-credits strong {
-  color: #ffd46b; /* lighter gold keeps AA contrast on both tile blues */
-}
-
-.home-badge {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--pop);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
 }
 
 /* ---------- Interactive campus map ---------- */
@@ -1085,25 +1004,6 @@ h1 {
     width: 100%;
   }
 
-  .campus-map {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
-
-  .school-tile {
-    min-height: 150px;
-    padding: 16px 14px 36px;
-  }
-
-  .school-name {
-    font-size: 18px;
-  }
-
-  .home-badge {
-    top: 12px;
-    right: 12px;
-  }
-
   .auth-panel {
     margin-top: 64px;
   }
@@ -1210,17 +1110,6 @@ h1 {
 
 .graduation-banner-icon {
   font-size: 32px;
-}
-
-.school-pass {
-  margin-top: 2px;
-  color: var(--surface);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.school-tile.is-passed .school-pass {
-  color: #ffd46b;
 }
 
 .map-pin.is-passed .pin-marker { fill: #3fb67d; }
