@@ -380,6 +380,23 @@ class AdvisorTipTests(TestCase):
         self.assertIn("out of the office", response.json()["error"])
         self.assertFalse(AdvisorTip.objects.exists())
 
+    def card_html(self, response):
+        html = response.content.decode()
+        start = html.index('id="dean"')
+        return html[start:html.index("</section>", start)]
+
+    @override_settings(ADVISOR_DAILY_LIMIT=1)
+    def test_form_post_limit_message_shows_inside_the_dean_card(self):
+        AdvisorTip.objects.create(user=self.user, text="Earlier tip.", model_name="test/model")
+        response = self.client.post(reverse("advisor_tip"), follow=True)
+        self.assertIn("all of today", self.card_html(response))
+
+    @patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom"))
+    def test_form_post_outage_message_shows_inside_the_dean_card(self, _mock):
+        with self.assertLogs("core.ai", level="WARNING"):
+            response = self.client.post(reverse("advisor_tip"), follow=True)
+        self.assertIn("out of the office", self.card_html(response))
+
     @patch("core.ai.request_completion", return_value="A tip.")
     def test_form_post_returns_to_the_dean_card(self, _mock):
         response = self.client.post(reverse("advisor_tip"))

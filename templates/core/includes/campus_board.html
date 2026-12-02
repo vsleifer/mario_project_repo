@@ -17,6 +17,7 @@ running; CSS then swaps the SVG for the canvas and turns the tip card into a she
       <div class="advisor-card">
         <button class="tip-close" type="button" aria-label="Close the Dean's card" hidden>×</button>
         <p class="status-label" id="dean-title">Ask the Dean <span class="ai-badge">AI</span></p>
+        {% for message in messages %}{% if "dean" in message.tags %}<p class="advisor-tip advisor-message">{{ message }}</p>{% endif %}{% endfor %}
         {% if latest_tip %}
           <p class="advisor-tip">{{ latest_tip.text }}</p>
         {% else %}

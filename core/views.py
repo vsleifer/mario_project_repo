@@ -144,7 +144,7 @@ def advisor_tip(request):
     if _tips_left_today(request.user) == 0:
         if wants_json:
             return JsonResponse({"error": DEAN_LIMIT_MESSAGE, "tipsLeft": 0}, status=429)
-        messages.info(request, DEAN_LIMIT_MESSAGE)
+        messages.info(request, DEAN_LIMIT_MESSAGE, extra_tags="dean")
         return back_to_card
 
     profile = Profile.objects.filter(user=request.user).first()
@@ -153,7 +153,7 @@ def advisor_tip(request):
     except ai.AdvisorUnavailable:
         if wants_json:
             return JsonResponse({"error": DEAN_OUT_MESSAGE, "tipsLeft": _tips_left_today(request.user)}, status=503)
-        messages.error(request, DEAN_OUT_MESSAGE)
+        messages.error(request, DEAN_OUT_MESSAGE, extra_tags="dean")
         return back_to_card
 
     AdvisorTip.objects.create(user=request.user, text=text, model_name=settings.OPENROUTER_MODEL)

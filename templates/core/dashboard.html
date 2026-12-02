@@ -4,7 +4,8 @@
 
 {% block content %}
 <section class="dashboard dashboard-wide">
-  {% for message in messages %}<p class="flash">{{ message }}</p>{% endfor %}
+  {# The Dean's own messages show inside his card (campus_board.html). #}
+  {% for message in messages %}{% if "dean" not in message.tags %}<p class="flash">{{ message }}</p>{% endif %}{% endfor %}
 
   <header class="dash-head">
     {% if profile %}<span class="dash-avatar" aria-hidden="true">{{ profile.avatar_emoji }}</span>{% endif %}

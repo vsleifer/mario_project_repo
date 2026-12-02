@@ -21,6 +21,8 @@ function seededRandom(seed) { // mulberry32: the board looks the same on every v
   };
 }
 
+// Start the 3D board. Any failure, now or later (including a lost WebGL context),
+// drops back to the SVG map and plain links: every handler below checks `active()`.
 function startBoard(root, data) {
   const stage = root.querySelector(".board-stage");
   const canvas = stage.querySelector("canvas");
@@ -30,7 +32,21 @@ function startBoard(root, data) {
   } catch {
     return; // no WebGL: keep the SVG map
   }
+  const fallBack = (error) => {
+    root.classList.remove("is-3d", "is-ready");
+    if (error) console.error("Campus board stopped; showing the flat map instead.", error);
+  };
+  canvas.addEventListener("webglcontextlost", () => fallBack(new Error("WebGL context lost")));
   root.classList.add("is-3d");
+  try {
+    runBoard(root, data, stage, canvas, renderer, fallBack);
+  } catch (error) {
+    fallBack(error);
+  }
+}
+
+function runBoard(root, data, stage, canvas, renderer, fallBack) {
+  const active = () => root.classList.contains("is-3d");
 
   const cheap = matchMedia("(pointer: coarse)").matches || root.clientWidth < 700;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,7 +79,7 @@ function startBoard(root, data) {
     el.querySelector(".tag-name").textContent = nameOf(slug) + mark;
     el.dataset.detail = detail;
     el.querySelector("small").textContent = detail;
-    el.addEventListener("click", (e) => { e.stopPropagation(); choose(slug); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); if (active()) choose(slug); });
     tagLayer.appendChild(el);
     tags[slug] = el;
   }
@@ -78,7 +94,12 @@ function startBoard(root, data) {
       el.classList.toggle("here", s === slug);
       el.querySelector("small").textContent = s === slug ? (s === DEAN ? "▶ Tap to ask" : "▶ Tap to play") : el.dataset.detail;
     }
-    for (const a of stops) a.classList.toggle("is-active", a.dataset.spot === slug);
+    for (const a of stops) {
+      const isHere = a.dataset.spot === slug;
+      a.classList.toggle("is-active", isHere);
+      if (isHere) a.setAttribute("aria-current", "location"); // tells screen readers a press here plays
+      else a.removeAttribute("aria-current");
+    }
   }
 
   // ---------- The Dean's tip card ----------
@@ -86,13 +107,25 @@ function startBoard(root, data) {
   const closeButton = card.querySelector(".tip-close");
   closeButton.hidden = false;
   card.tabIndex = -1;
-  const openCard = () => { card.classList.add("is-open"); card.focus({ preventScroll: true }); };
-  const closeCard = () => card.classList.remove("is-open");
+  const deanStop = root.querySelector('.board-stop[data-spot="dean"]');
+  let opener = null;
+  function openCard() {
+    if (!card.contains(document.activeElement)) opener = document.activeElement;
+    card.classList.add("is-open");
+    card.focus({ preventScroll: true });
+  }
+  function closeCard() {
+    const hadFocus = card.contains(document.activeElement);
+    card.classList.remove("is-open");
+    if (hadFocus) ((opener?.isConnected && opener !== document.body) ? opener : deanStop).focus({ preventScroll: true });
+  }
   closeButton.addEventListener("click", closeCard);
+  card.addEventListener("keydown", (e) => { if (e.key === "Escape" && card.classList.contains("is-open")) closeCard(); });
 
   const form = card.querySelector("form");
   const csrf = form.querySelector("input[name=csrfmiddlewaretoken]").value;
   form.addEventListener("submit", async (e) => {
+    if (!active()) return; // plain form post
     e.preventDefault();
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
@@ -136,7 +169,7 @@ function startBoard(root, data) {
     else window.location.href = data.places[slug].playUrl;
   }
 
-  function arrive(slug) {
+  function arrive(slug, { openTheCard = true } = {}) {
     const [x, z] = NODES[PLACES[slug].node];
     currentNode = PLACES[slug].node;
     dog.position.set(x, heightAt(x, z), z);
@@ -146,7 +179,7 @@ function startBoard(root, data) {
     markHere(slug);
     announce(slug === DEAN ? "At Dean Dan. Press again to ask." : `At ${nameOf(slug)}. Press again to play.`);
     saveSpot(slug);
-    if (slug === DEAN) openCard();
+    if (slug === DEAN && openTheCard) openCard();
   }
 
   function choose(slug) {
@@ -173,6 +206,7 @@ function startBoard(root, data) {
   for (const a of stops) {
     a.addEventListener("click", (e) => {
       const slug = a.dataset.spot;
+      if (!active()) return; // plain link
       if (slug === here && !moving && slug !== DEAN) return; // second press: follow the link to the game
       e.preventDefault();
       if (stage.getBoundingClientRect().bottom < 0) stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -182,7 +216,7 @@ function startBoard(root, data) {
   // The tab bar's "Dean" link and the form's redirect both land on #dean.
   for (const a of document.querySelectorAll('a[href$="#dean"]:not(.board-stop)')) {
     a.addEventListener("click", (e) => {
-      if (new URL(a.href).pathname !== window.location.pathname) return;
+      if (!active() || new URL(a.href).pathname !== window.location.pathname) return;
       e.preventDefault();
       stage.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
       choose(DEAN);
@@ -194,7 +228,7 @@ function startBoard(root, data) {
   let downAt = null;
   canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener("pointerup", (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    if (!active() || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
@@ -240,7 +274,7 @@ function startBoard(root, data) {
         if (moving.i >= moving.points.length - 1) {
           const slug = moving.slug;
           moving = null;
-          arrive(slug);
+          arrive(slug, { openTheCard: !pending || pending === slug });
           if (pending && pending !== slug) {
             const next = pending;
             pending = null;
@@ -287,13 +321,19 @@ function startBoard(root, data) {
   for (const f of animators) f(0, 0); // set every animated part's starting pose
   let last = performance.now();
   function frame(now) {
+    if (!active()) return; // the board fell back to the flat map: stop drawing
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
     last = now;
     if (!visible || document.hidden) return;
-    if (!reducedMotion) for (const f of animators) f(t, dt);
-    updateDog(t, dt);
-    renderer.render(scene, camera);
+    try {
+      if (!reducedMotion) for (const f of animators) f(t, dt);
+      updateDog(t, dt);
+      renderer.render(scene, camera);
+    } catch (error) {
+      fallBack(error);
+      return;
+    }
     for (const [slug, el] of Object.entries(tags)) {
       const g = placeGroups[slug];
       placeTag(el, g.position.x, g.position.y + g.userData.top, g.position.z);

@@ -1599,6 +1599,8 @@ h1 {
 .campus-board.is-3d .tip-card .advisor-card { padding: 18px 22px; border-top: 4px solid var(--pop); }
 .campus-board.is-3d .tip-card .advisor-card::before { display: none; }
 
+.campus-board:not(.is-3d) .tip-close { display: none; }
+
 .tip-close {
   position: absolute;
   top: 8px;
