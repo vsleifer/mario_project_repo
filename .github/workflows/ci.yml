@@ -64,3 +64,10 @@ jobs:
 
       - name: Run tests
         run: python manage.py test --verbosity 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run campus board JS tests
+        run: node --test "static/js/campus/*.test.mjs"
