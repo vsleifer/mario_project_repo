@@ -1622,8 +1622,55 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .campus-board.is-3d .tip-card,
-  /* No slide on the first paint: the card starts hidden instead of sliding away. */
-.campus-board.is-3d:not(.is-ready) .tip-card { transition: none; }
+  .campus-board.is-3d .tip-card.is-open { transition: none; }
+}
 
-.campus-board.is-3d .tip-card.is-open { transition: none; }
+/* ---------- Error log (/errors/) ---------- */
+
+.errors-test {
+  margin: 24px 0 0;
+}
+
+.errors-page .rank-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.errors-page .rank-table th a,
+.errors-page .rank-table td {
+  overflow-wrap: anywhere;
+}
+
+.errors-page .rank-table .num {
+  width: 64px;
+}
+
+.errors-page .rank-table small {
+  color: var(--muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.error-title {
+  font-size: clamp(24px, 5vw, 36px);
+  overflow-wrap: anywhere;
+}
+
+.errors-page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.traceback {
+  max-width: 100%;
+  max-height: 480px;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #0f1b2b;
+  color: #e6edf6;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
 }

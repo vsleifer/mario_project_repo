@@ -96,3 +96,37 @@ class Graduation(models.Model):
 
     def __str__(self):
         return f"{self.user} graduated {self.graduated_at:%Y-%m-%d} with {self.total_credits} credits"
+
+
+class ErrorEvent(models.Model):
+    """One kind of server crash, recorded by core.error_tracking.
+
+    Crashes with the same exception type at the same place in our code share a
+    row, so a bug that fires a thousand times is one row with count=1000, not a
+    thousand rows. The row keeps the most recent occurrence's details.
+    """
+
+    fingerprint = models.CharField(max_length=64, unique=True)
+    exception_type = models.CharField(max_length=200)
+    message = models.TextField(blank=True)
+    location = models.CharField(max_length=300, help_text="Where in our code it crashed: file and function.")
+    path = models.CharField(max_length=500, blank=True)
+    method = models.CharField(max_length=10, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    traceback = models.TextField(blank=True)
+    count = models.PositiveIntegerField(default=1)
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_seen"]
+
+    @property
+    def is_resolved(self):
+        return self.resolved_at is not None
+
+    def __str__(self):
+        return f"{self.exception_type} at {self.location} (x{self.count})"
