@@ -518,7 +518,7 @@ h1 {
   display: block;
 }
 
-.dean {
+.tip-card {
   margin-top: 40px;
   display: grid;
   grid-template-columns: 150px 1fr;
@@ -579,86 +579,6 @@ h1 {
   background: var(--pop);
   color: var(--ink);
   font-size: 12px;
-}
-
-/* School pennants */
-.campus-map {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 18px 16px;
-}
-
-.school-tile {
-  position: relative;
-  min-height: 168px;
-  padding: 20px 18px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border-radius: 6px 6px 0 0;
-  outline: 2px dashed rgb(255 255 255 / 75%);
-  outline-offset: -8px;
-  background: var(--yale);
-  color: var(--surface);
-  text-decoration: none;
-  clip-path: polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%);
-  transition: transform 120ms ease, background 120ms ease;
-}
-
-.campus-map li:nth-child(even) .school-tile {
-  background: var(--blue2);
-}
-
-.school-tile:hover,
-.school-tile:focus-visible {
-  color: var(--surface);
-  background: var(--yale-deep) !important;
-  transform: translateY(-4px) rotate(-1deg);
-}
-
-.school-tile:focus-visible {
-  outline: 3px solid var(--pop);
-  outline-offset: -6px;
-}
-
-.school-icon {
-  font-size: 32px;
-  line-height: 1.1;
-}
-
-.school-name {
-  font-family: var(--varsity);
-  font-size: 21px;
-  letter-spacing: 0.5px;
-  line-height: 1.15;
-  text-transform: uppercase;
-}
-
-.school-credits {
-  color: var(--sky);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.school-credits strong {
-  color: #ffd46b; /* lighter gold keeps AA contrast on both tile blues */
-}
-
-.home-badge {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--pop);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
 }
 
 /* ---------- Interactive campus map ---------- */
@@ -1084,25 +1004,6 @@ h1 {
     width: 100%;
   }
 
-  .campus-map {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
-
-  .school-tile {
-    min-height: 150px;
-    padding: 16px 14px 36px;
-  }
-
-  .school-name {
-    font-size: 18px;
-  }
-
-  .home-badge {
-    top: 12px;
-    right: 12px;
-  }
-
   .auth-panel {
     margin-top: 64px;
   }
@@ -1209,17 +1110,6 @@ h1 {
 
 .graduation-banner-icon {
   font-size: 32px;
-}
-
-.school-pass {
-  margin-top: 2px;
-  color: var(--surface);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.school-tile.is-passed .school-pass {
-  color: #ffd46b;
 }
 
 .map-pin.is-passed .pin-marker { fill: #3fb67d; }
@@ -1554,6 +1444,185 @@ h1 {
   .board-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Campus board (3D map; see static/js/campus/board.js) ---------- */
+
+.board-view {
+  position: relative;
+}
+
+/* Until board.js has the 3D board running, show the flat SVG map instead. */
+.board-stage {
+  display: none;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 3px solid var(--yale);
+  border-radius: 8px;
+  background: linear-gradient(#a9d3ee 0%, #d7e9f0 45%, #f8e2c2 80%, #f3c99a 100%);
+}
+
+.campus-board.is-3d .board-stage { display: block; }
+.campus-board.is-3d .board-fallback { display: none; }
+
+.board-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.board-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Floating name tags over the buildings, positioned by board.js. */
+.board-tags .tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 9px 4px;
+  border: 2px solid #fff;
+  border-radius: 7px;
+  background: var(--yale);
+  color: #fff;
+  font: 13px/1.1 var(--varsity);
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 22%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.board-tags .tag::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #fff;
+}
+
+.board-tags .tag small {
+  display: none;
+  margin-top: 2px;
+  color: #ffd88a;
+  font: 700 11px/1.2 var(--body);
+  text-transform: none;
+}
+
+.board-tags .tag:hover { z-index: 2; }
+.board-tags .tag:hover small,
+.board-tags .tag.here small { display: block; }
+.board-tags .tag.is-passed small { color: #9fe6bd; }
+.board-tags .tag.here { background: var(--pop); color: var(--ink); }
+.board-tags .tag.here small { color: var(--ink); }
+
+.board-tags .tag-you {
+  padding: 1px 6px 2px;
+  background: var(--pop);
+  color: var(--ink);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .board-tags .tag { padding: 2px 6px 3px; border-width: 1.5px; font-size: 10px; }
+}
+
+/* Stop buttons: one finger-sized button per place, plus Ask the Dean. */
+.board-stops {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.board-stop {
+  min-height: 56px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.board-stop:hover { border-color: var(--blue2); color: var(--ink); }
+.board-stop.is-home { border-color: var(--pop); }
+.board-stop.is-dean { border-color: var(--yale); }
+.board-stop.is-social { border-style: dashed; }
+.board-stop.is-active { border-color: var(--pop); background: var(--pop); }
+
+.stop-icon { font-size: 22px; line-height: 1; }
+.stop-text { display: flex; flex-direction: column; min-width: 0; }
+.stop-name { font-weight: 700; font-size: 16px; }
+.stop-status { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.board-stop.is-passed .stop-status { color: #1d7a47; }
+.board-stop.is-active .stop-status { color: var(--ink); }
+
+/* With the 3D board, the Dean's card becomes a sheet that slides up over the board. */
+.campus-board.is-3d .tip-card {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  margin: 0;
+  display: block;
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.2s, visibility 0s 0.35s;
+}
+
+/* No slide on the first paint: the card starts hidden instead of sliding away. */
+.campus-board.is-3d:not(.is-ready) .tip-card { transition: none; }
+
+.campus-board.is-3d .tip-card.is-open {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.2s;
+}
+
+.campus-board.is-3d .tip-card .dean-dan { display: none; }
+.campus-board.is-3d .tip-card .advisor-card { padding: 18px 22px; border-top: 4px solid var(--pop); }
+.campus-board.is-3d .tip-card .advisor-card::before { display: none; }
+
+.campus-board:not(.is-3d) .tip-close { display: none; }
+
+.tip-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .board-stage { aspect-ratio: 1 / 1.02; }
+  .board-stops { grid-template-columns: repeat(2, 1fr); }
+  .campus-board.is-3d .tip-card { right: 0; bottom: 0; left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-board.is-3d .tip-card,
+  .campus-board.is-3d .tip-card.is-open { transition: none; }
 }
 
 /* ---------- Error log (/errors/) ---------- */

@@ -24,6 +24,7 @@ from .minigames import MINIGAMES
 from .models import ABEvent, AdvisorTip, ErrorEvent, GameScore, Graduation, Profile
 from .progress import SCHOOL_SLUGS, results_by_place
 from .schools import LOCATIONS
+from .views import start_spot
 
 User = get_user_model()
 
@@ -259,9 +260,32 @@ class CampusMapTests(TestCase):
     def test_dashboard_shows_a_tile_for_each_school_and_gryphons(self):
         response = self.client.get(reverse("dashboard"))
         for slug, name in LOCATIONS:
-            self.assertContains(response, reverse("play_school", args=[slug]))
-            self.assertContains(response, f'<span class="school-name">{name}</span>', html=True)
-        self.assertContains(response, "school-tile", count=7)
+            self.assertContains(response, f'href="{reverse("play_school", args=[slug])}" data-spot="{slug}"')
+            self.assertContains(response, f'<span class="stop-name">{name}</span>', html=True)
+        self.assertContains(response, 'data-spot="', count=8)
+        self.assertContains(response, 'data-spot="dean"')
+
+    def test_board_data_lists_places_and_start(self):
+        response = self.client.get(reverse("dashboard"))
+        board = response.context["board"]
+        self.assertEqual(set(board["places"]), {slug for slug, _ in LOCATIONS})
+        self.assertEqual(board["start"], "law")
+        self.assertTrue(board["places"]["law"]["isHome"])
+        self.assertEqual(board["places"]["law"]["playUrl"], reverse("play_school", args=["law"]))
+        self.assertContains(response, 'id="board-data"')
+
+    def test_board_data_start_is_dean_without_profile(self):
+        Profile.objects.filter(user=self.user).delete()
+        self.assertEqual(self.client.get(reverse("dashboard")).context["board"]["start"], "dean")
+
+    def test_fallback_map_and_links_render_without_js(self):
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, 'class="nh-map"')
+        self.assertContains(response, 'data-spot="', count=8)
+        self.assertContains(response, 'id="dean"')
+        self.assertContains(response, f'action="{reverse("advisor_tip")}"')
+        self.assertContains(response, "js/vendor/three.module.min.js")
+        self.assertContains(response, "js/campus/board.js")
 
     def test_tiles_show_credits_per_school_for_this_user_only(self):
         GameScore.objects.create(user=self.user, school="law", score=3)
@@ -334,6 +358,53 @@ class AdvisorTipTests(TestCase):
         self.assertEqual(AdvisorTip.objects.filter(user=self.user).count(), 2)
         self.assertContains(response, "all of today")
         self.assertContains(response, "0 tips left today")
+
+    @override_settings(ADVISOR_DAILY_LIMIT=2)
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_json_tip_returns_text_and_count(self, _mock):
+        response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"tip": "A tip.", "tipsLeft": 1})
+
+    @override_settings(ADVISOR_DAILY_LIMIT=1)
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_json_limit_returns_429_with_message(self, mock_completion):
+        AdvisorTip.objects.create(user=self.user, text="Earlier tip.", model_name="test/model")
+        response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()["tipsLeft"], 0)
+        self.assertIn("all of today's tips", response.json()["error"])
+        mock_completion.assert_not_called()
+
+    @patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom"))
+    def test_json_outage_returns_503_with_message(self, _mock):
+        with self.assertLogs("core.ai", level="WARNING"):
+            response = self.client.post(reverse("advisor_tip"), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("out of the office", response.json()["error"])
+        self.assertFalse(AdvisorTip.objects.exists())
+
+    def card_html(self, response):
+        html = response.content.decode()
+        start = html.index('id="dean"')
+        return html[start:html.index("</section>", start)]
+
+    @override_settings(ADVISOR_DAILY_LIMIT=1)
+    def test_form_post_limit_message_shows_inside_the_dean_card(self):
+        AdvisorTip.objects.create(user=self.user, text="Earlier tip.", model_name="test/model")
+        response = self.client.post(reverse("advisor_tip"), follow=True)
+        self.assertIn("all of today", self.card_html(response))
+
+    @patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom"))
+    def test_form_post_outage_message_shows_inside_the_dean_card(self, _mock):
+        with self.assertLogs("core.ai", level="WARNING"):
+            response = self.client.post(reverse("advisor_tip"), follow=True)
+        self.assertIn("out of the office", self.card_html(response))
+
+    @patch("core.ai.request_completion", return_value="A tip.")
+    def test_form_post_returns_to_the_dean_card(self, _mock):
+        response = self.client.post(reverse("advisor_tip"))
+        self.assertEqual(response["Location"], reverse("dashboard") + "#dean")
 
     def test_tips_older_than_a_day_do_not_count_toward_the_limit(self):
         old = AdvisorTip.objects.create(user=self.user, text="old", model_name="m")
@@ -634,6 +705,7 @@ class GraduationTests(TestCase):
         self.assertTrue(tiles["law"]["is_passed"])
         self.assertFalse(tiles["art"]["is_passed"])
         self.assertContains(response, "map-pin is-passed", count=2)
+        self.assertContains(response, "board-stop is-passed", count=2)
         self.assertNotContains(response, reverse("graduation"))
 
     def test_graduation_page_is_not_available_before_passing_all_six(self):
@@ -901,6 +973,52 @@ class SeedCommandTests(TestCase):
         response = self.client.get(reverse("leaderboard"))
         self.assertContains(response, "demo-ana")
         self.assertNotContains(response, "No graduates yet")
+
+
+class BoardSpotTests(TestCase):
+    """The campus board remembers where the player's bulldog last stood."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="hopper", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        self.client.force_login(self.user)
+
+    def post_spot(self, body):
+        return self.client.post(reverse("board_spot"), body, content_type="application/json")
+
+    def test_saves_a_valid_spot(self):
+        response = self.post_spot('{"spot": "drama"}')
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "drama")
+
+    def test_dean_is_a_valid_spot(self):
+        self.post_spot('{"spot": "dean"}')
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "dean")
+
+    def test_rejects_unknown_spot(self):
+        for body in ['{"spot": "route34"}', '{"spot": 3}', "not json", "{}"]:
+            self.assertEqual(self.post_spot(body).status_code, 400, body)
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "")
+
+    def test_requires_login_and_post(self):
+        self.assertEqual(self.client.get(reverse("board_spot")).status_code, 405)
+        self.client.logout()
+        response = self.post_spot('{"spot": "law"}')
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('board_spot')}")
+
+    def test_spot_without_profile_is_ignored(self):
+        Profile.objects.filter(user=self.user).delete()
+        self.assertEqual(self.post_spot('{"spot": "law"}').status_code, 204)
+        self.assertFalse(Profile.objects.exists())
+
+    def test_start_spot_falls_back_when_saved_spot_is_unknown(self):
+        profile = Profile.objects.get(user=self.user)
+        self.assertEqual(start_spot(profile), "law")
+        profile.board_spot = "old-place"
+        self.assertEqual(start_spot(profile), "law")
+        profile.board_spot = "gryphons"
+        self.assertEqual(start_spot(profile), "gryphons")
+        self.assertEqual(start_spot(None), "dean")
 
 
 def _crash(message="boom"):

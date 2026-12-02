@@ -26,7 +26,12 @@ SOCIAL_SPOTS = [
 LOCATIONS = SCHOOLS + SOCIAL_SPOTS
 LOCATION_NAMES = dict(LOCATIONS)
 
-# One emoji per place, shown on its campus-map tile.
+# Where the bulldog can stand on the dashboard's campus board: every place, plus
+# Dean Dan's podium on the Green.
+DEAN_SPOT = "dean"
+BOARD_SPOTS = [slug for slug, _ in LOCATIONS] + [DEAN_SPOT]
+
+# One emoji per place, shown on its campus-board stop button.
 LOCATION_ICONS = {
     "som": "💼",
     "medicine": "🩺",

@@ -4,7 +4,8 @@
 
 {% block content %}
 <section class="dashboard dashboard-wide">
-  {% for message in messages %}<p class="flash">{{ message }}</p>{% endfor %}
+  {# The Dean's own messages show inside his card (campus_board.html). #}
+  {% for message in messages %}{% if "dean" not in message.tags %}<p class="flash">{{ message }}</p>{% endif %}{% endfor %}
 
   <header class="dash-head">
     {% if profile %}<span class="dash-avatar" aria-hidden="true">{{ profile.avatar_emoji }}</span>{% endif %}
@@ -42,38 +43,6 @@
   </div>
 
   <h2 class="section-title">Campus map</h2>
-  {% include "core/includes/campus_map.html" %}
-
-  <section class="dean" id="dean" aria-labelledby="dean-title">
-    {% include "core/includes/dean_dan.html" with dan_class="dean-dan-lg" %}
-    <div class="advisor-card">
-      <p class="status-label" id="dean-title">Ask the Dean <span class="ai-badge">AI</span></p>
-      {% if latest_tip %}
-        <p class="advisor-tip">{{ latest_tip.text }}</p>
-      {% else %}
-        <p class="advisor-tip advisor-empty">Not sure where to go next? The Dean can suggest a school based on your credits.</p>
-      {% endif %}
-      <form method="post" action="{% url 'advisor_tip' %}">
-        {% csrf_token %}
-        <button class="primary-button" type="submit"{% if not tips_left %} disabled{% endif %}>Get a tip</button>
-        <span class="advisor-quota">{{ tips_left }} tip{{ tips_left|pluralize }} left today</span>
-      </form>
-    </div>
-  </section>
-
-  <h2 class="section-title">Every stop</h2>
-  <ul class="campus-map">
-    {% for tile in tiles %}
-      <li>
-        <a class="school-tile{% if tile.is_home %} is-home{% endif %}{% if tile.is_social %} is-social{% endif %}{% if tile.is_passed %} is-passed{% endif %}" href="{% url 'play_school' tile.slug %}">
-          <span class="school-icon" aria-hidden="true">{{ tile.icon }}</span>
-          <span class="school-name">{{ tile.name }}</span>
-          <span class="school-credits">{{ tile.credits }} {% if tile.is_social %}social {% endif %}credit{{ tile.credits|pluralize }}{% if tile.has_game %} · <strong>Play now</strong>{% else %} · Coming soon{% endif %}</span>
-          {% if tile.pass_score %}<span class="school-pass">{% if tile.is_passed %}★ Passed{% else %}Best {{ tile.best }} · pass at {{ tile.pass_score }}{% endif %}</span>{% endif %}
-          {% if tile.is_home %}<span class="home-badge">Home</span>{% endif %}
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
+  {% include "core/includes/campus_board.html" %}
 </section>
 {% endblock %}

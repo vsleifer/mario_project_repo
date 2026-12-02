@@ -8,8 +8,9 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -17,7 +18,16 @@ from . import ai, leaderboard, progress
 from .forms import ProfileForm, SignupForm
 from .minigames import MINIGAMES
 from .models import AdvisorTip, GameScore, Profile
-from .schools import LOCATION_ICONS, LOCATION_NAMES, LOCATIONS, MAP_PINS, SCHOOL_NAMES, SOCIAL_SLUGS
+from .schools import (
+    BOARD_SPOTS,
+    DEAN_SPOT,
+    LOCATION_ICONS,
+    LOCATION_NAMES,
+    LOCATIONS,
+    MAP_PINS,
+    SCHOOL_NAMES,
+    SOCIAL_SLUGS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +47,29 @@ def _tips_left_today(user):
     since = timezone.now() - timedelta(days=1)
     used = AdvisorTip.objects.filter(user=user, created_at__gte=since).count()
     return max(settings.ADVISOR_DAILY_LIMIT - used, 0)
+
+
+def start_spot(profile):
+    """Where the bulldog starts on the campus board: its saved spot, else home, else the Dean."""
+    if profile is None:
+        return DEAN_SPOT
+    if profile.board_spot in BOARD_SPOTS:
+        return profile.board_spot
+    return profile.home_school
+
+
+@login_required
+@require_POST
+def board_spot(request):
+    """Remember where the bulldog stopped. Body: JSON {"spot": "<slug>"}."""
+    try:
+        spot = json.loads(request.body)["spot"]
+    except (ValueError, KeyError, TypeError):
+        spot = None
+    if spot not in BOARD_SPOTS:
+        return JsonResponse({"error": "Unknown spot."}, status=400)
+    Profile.objects.filter(user=request.user).update(board_spot=spot)
+    return HttpResponse(status=204)
 
 
 @login_required
@@ -60,35 +93,73 @@ def dashboard(request):
         }
         for slug, name in LOCATIONS
     ]
+    board = {
+        "start": start_spot(profile),
+        "places": {
+            t["slug"]: {
+                "name": t["name"],
+                "icon": t["icon"],
+                "credits": t["credits"],
+                "best": t["best"],
+                "passScore": t["pass_score"],
+                "isHome": t["is_home"],
+                "isPassed": t["is_passed"],
+                "isSocial": t["is_social"],
+                "playUrl": reverse("play_school", args=[t["slug"]]),
+            }
+            for t in tiles
+        },
+        "tipsLeft": _tips_left_today(request.user),
+    }
     context = {
         "profile": profile,
         "tiles": tiles,
+        "board": board,
         "passed_count": len(passed),
         "school_count": len(progress.SCHOOL_SLUGS),
         "can_graduate": len(passed) == len(progress.SCHOOL_SLUGS),
         "latest_tip": AdvisorTip.objects.filter(user=request.user).order_by("-created_at").first(),
-        "tips_left": _tips_left_today(request.user),
+        "tips_left": board["tipsLeft"],
     }
     return render(request, "core/dashboard.html", context)
+
+
+DEAN_LIMIT_MESSAGE = "The Dean has given you all of today's tips. Come back tomorrow."
+DEAN_OUT_MESSAGE = "The Dean is out of the office right now. Please try again later."
+
+
+def _wants_json(request):
+    return "application/json" in request.headers.get("Accept", "")
 
 
 @login_required
 @require_POST
 def advisor_tip(request):
-    """Ask the AI Dean for a tip. Failures and the daily limit show a message, never an error page."""
+    """Ask the AI Dean for a tip. Failures and the daily limit show a message, never an error page.
+
+    The campus board's tip card asks for JSON; a plain form post comes back to the card (#dean).
+    """
+    wants_json = _wants_json(request)
+    back_to_card = redirect(reverse("dashboard") + "#dean")
     if _tips_left_today(request.user) == 0:
-        messages.info(request, "The Dean has given you all of today's tips. Come back tomorrow.")
-        return redirect("dashboard")
+        if wants_json:
+            return JsonResponse({"error": DEAN_LIMIT_MESSAGE, "tipsLeft": 0}, status=429)
+        messages.info(request, DEAN_LIMIT_MESSAGE, extra_tags="dean")
+        return back_to_card
 
     profile = Profile.objects.filter(user=request.user).first()
     try:
         text = ai.advisor_tip(profile, _credits_by_school(request.user), progress.results_by_place(request.user))
     except ai.AdvisorUnavailable:
-        messages.error(request, "The Dean is out of the office right now. Please try again later.")
-        return redirect("dashboard")
+        if wants_json:
+            return JsonResponse({"error": DEAN_OUT_MESSAGE, "tipsLeft": _tips_left_today(request.user)}, status=503)
+        messages.error(request, DEAN_OUT_MESSAGE, extra_tags="dean")
+        return back_to_card
 
     AdvisorTip.objects.create(user=request.user, text=text, model_name=settings.OPENROUTER_MODEL)
-    return redirect("dashboard")
+    if wants_json:
+        return JsonResponse({"tip": text, "tipsLeft": _tips_left_today(request.user)})
+    return back_to_card
 
 
 @login_required

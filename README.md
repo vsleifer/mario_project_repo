@@ -1,6 +1,6 @@
 # Grad School Party
 
-Grad School Party is a Yale MGT 656 project: a campus game across six Yale graduate schools. Players sign up, pick a home school and avatar, explore an illustrated map of Yale in New Haven, play minigames to earn credits (Law, SOM, Environment, Medicine, and Gryphon's Pub so far), and can ask an AI "Dean" for a tip. Drama and Art games and leaderboards are planned for later sprints.
+Grad School Party is a Yale MGT 656 project: a campus game across six Yale graduate schools. Players sign up, pick a home school and avatar, hop their bulldog around a 3D low-poly campus board, play a minigame at each of the six schools and Gryphon's Pub to earn credits, ask Dean Dan (an AI "Dean") for a tip, graduate, and climb the leaderboards.
 
 ## Project Status
 
@@ -89,6 +89,17 @@ It creates the grader accounts from `GRADER_ACCOUNTS_JSON` (skipped with a note 
 
 Every unhandled server crash is saved to the database and listed at `/errors/`. Repeats of the same bug are grouped into one row with a count. Only accounts with the `core.view_errorevent` permission can open it; `manage.py create_fake_graders` (and so `seed`) grants it to grader accounts. The **Trigger a test error** button on that page crashes the app on purpose so you can check that recording works. See `docs/mgt656/technical.md`, item 2.
 
+## Campus board
+
+The dashboard's map is a 3D low-poly campus drawn in the browser with [Three.js](https://threejs.org) 0.160.0, which is vendored at `static/js/vendor/three.module.min.js` (MIT license beside it in `THREE-LICENSE.txt`). There is no build step: the board is four plain ES modules in `static/js/campus/`:
+
+- `layout.js`: walkways, places, Route 34 and route-finding (pure data and math)
+- `models.js`: the buildings, the bulldog, Dean Dan and props
+- `world.js`: the scenery
+- `board.js`: rendering, the camera, hopping, tags, the stop buttons and the Dean's tip card
+
+The design and the approved mockup are in `docs/superpowers/specs/`. Browsers without WebGL or import maps get the flat SVG map (`templates/core/includes/campus_map.html`), and the stop buttons and tip card work as plain links and forms.
+
 ## Tests
 
 Run the test suite against the PostgreSQL database configured by `DATABASE_URL`:
@@ -98,6 +109,12 @@ python manage.py test
 ```
 
 The tests cover signup, login/logout, dashboard access control, user persistence, repeatable grader creation, profiles and the campus map, the minigame score endpoint (range, login, and CSRF checks), the AI advisor, graduation and the leaderboards, the health check, the repeatable seed command, and the A/B page, event counts, and stats response. OpenRouter is always mocked, so the tests make no network calls. Django creates and removes a separate test database automatically.
+
+The campus board's layout and route-finding have their own tests, run with Node 22 or later:
+
+```sh
+node --test "static/js/campus/*.test.mjs"
+```
 
 ## Deployment
 
