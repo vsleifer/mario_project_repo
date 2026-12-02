@@ -1,7 +1,9 @@
 import json
 import os
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.contrib.auth.management import create_permissions
 from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 
@@ -24,6 +26,11 @@ class Command(BaseCommand):
 
         user_model = get_user_model()
         # Graders may read the error log at /errors/ (see core/error_tracking.py).
+        # Django normally adds model permissions after `migrate` finishes, so on a
+        # deploy that seeds before (or separately from) migrating, the row may not
+        # exist yet. Create any missing core permissions first; this is a no-op
+        # when they already exist.
+        create_permissions(apps.get_app_config("core"), verbosity=0)
         error_log = Permission.objects.get(content_type__app_label="core", codename="view_errorevent")
         created_count = 0
         for account in accounts:

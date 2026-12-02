@@ -99,6 +99,18 @@ class CreateFakeGradersCommandTests(TestCase):
         self.assertTrue(User.objects.get(username="grader-two").check_password("grader-two-test-password"))
         self.assertNotIn("grader-one-test-password", output.getvalue())
 
+    def test_command_works_when_error_log_permission_is_missing(self):
+        # On Render the seed can run before Django has added model permissions,
+        # which crashed the build with Permission.DoesNotExist.
+        from django.contrib.auth.models import Permission
+
+        Permission.objects.filter(content_type__app_label="core", codename="view_errorevent").delete()
+        accounts = [{"username": "grader-one", "password": "grader-one-test-password"}]
+        with patch.dict(os.environ, {"GRADER_ACCOUNTS_JSON": json.dumps(accounts)}):
+            call_command("create_fake_graders", stdout=StringIO())
+
+        self.assertTrue(User.objects.get(username="grader-one").has_perm("core.view_errorevent"))
+
 
 class ABTestPageTests(TestCase):
     """Checks each rule from the course's A/B test page requirements."""
