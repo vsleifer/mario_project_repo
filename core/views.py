@@ -93,14 +93,33 @@ def dashboard(request):
         }
         for slug, name in LOCATIONS
     ]
+    board = {
+        "start": start_spot(profile),
+        "places": {
+            t["slug"]: {
+                "name": t["name"],
+                "icon": t["icon"],
+                "credits": t["credits"],
+                "best": t["best"],
+                "passScore": t["pass_score"],
+                "isHome": t["is_home"],
+                "isPassed": t["is_passed"],
+                "isSocial": t["is_social"],
+                "playUrl": reverse("play_school", args=[t["slug"]]),
+            }
+            for t in tiles
+        },
+        "tipsLeft": _tips_left_today(request.user),
+    }
     context = {
         "profile": profile,
         "tiles": tiles,
+        "board": board,
         "passed_count": len(passed),
         "school_count": len(progress.SCHOOL_SLUGS),
         "can_graduate": len(passed) == len(progress.SCHOOL_SLUGS),
         "latest_tip": AdvisorTip.objects.filter(user=request.user).order_by("-created_at").first(),
-        "tips_left": _tips_left_today(request.user),
+        "tips_left": board["tipsLeft"],
     }
     return render(request, "core/dashboard.html", context)
 

@@ -256,9 +256,32 @@ class CampusMapTests(TestCase):
     def test_dashboard_shows_a_tile_for_each_school_and_gryphons(self):
         response = self.client.get(reverse("dashboard"))
         for slug, name in LOCATIONS:
-            self.assertContains(response, reverse("play_school", args=[slug]))
-            self.assertContains(response, f'<span class="school-name">{name}</span>', html=True)
-        self.assertContains(response, "school-tile", count=7)
+            self.assertContains(response, f'href="{reverse("play_school", args=[slug])}" data-spot="{slug}"')
+            self.assertContains(response, f'<span class="stop-name">{name}</span>', html=True)
+        self.assertContains(response, 'data-spot="', count=8)
+        self.assertContains(response, 'data-spot="dean"')
+
+    def test_board_data_lists_places_and_start(self):
+        response = self.client.get(reverse("dashboard"))
+        board = response.context["board"]
+        self.assertEqual(set(board["places"]), {slug for slug, _ in LOCATIONS})
+        self.assertEqual(board["start"], "law")
+        self.assertTrue(board["places"]["law"]["isHome"])
+        self.assertEqual(board["places"]["law"]["playUrl"], reverse("play_school", args=["law"]))
+        self.assertContains(response, 'id="board-data"')
+
+    def test_board_data_start_is_dean_without_profile(self):
+        Profile.objects.filter(user=self.user).delete()
+        self.assertEqual(self.client.get(reverse("dashboard")).context["board"]["start"], "dean")
+
+    def test_fallback_map_and_links_render_without_js(self):
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, 'class="nh-map"')
+        self.assertContains(response, 'data-spot="', count=8)
+        self.assertContains(response, 'id="dean"')
+        self.assertContains(response, f'action="{reverse("advisor_tip")}"')
+        self.assertContains(response, "js/vendor/three.module.min.js")
+        self.assertContains(response, "js/campus/board.js")
 
     def test_tiles_show_credits_per_school_for_this_user_only(self):
         GameScore.objects.create(user=self.user, school="law", score=3)
@@ -661,6 +684,7 @@ class GraduationTests(TestCase):
         self.assertTrue(tiles["law"]["is_passed"])
         self.assertFalse(tiles["art"]["is_passed"])
         self.assertContains(response, "map-pin is-passed", count=2)
+        self.assertContains(response, "board-stop is-passed", count=2)
         self.assertNotContains(response, reverse("graduation"))
 
     def test_graduation_page_is_not_available_before_passing_all_six(self):
