@@ -85,6 +85,10 @@ It creates the grader accounts from `GRADER_ACCOUNTS_JSON` (skipped with a note 
 
 `GET /healthz` returns `{"status": "ok", "database": "ok"}` with HTTP 200 when the app can query the database, or HTTP 503 with `"database": "error"` when it can't (the error is logged to stdout). It needs no login and shows no secrets or version details. Render's **Health Check Path** is set to `/healthz` on staging and production, so Render won't switch traffic to a deploy whose database connection is broken.
 
+### Error log
+
+Every unhandled server crash is saved to the database and listed at `/errors/`. Repeats of the same bug are grouped into one row with a count. Only accounts with the `core.view_errorevent` permission can open it; `manage.py create_fake_graders` (and so `seed`) grants it to grader accounts. The **Trigger a test error** button on that page crashes the app on purpose so you can check that recording works. See `docs/mgt656/technical.md`, item 2.
+
 ## Tests
 
 Run the test suite against the PostgreSQL database configured by `DATABASE_URL`:
