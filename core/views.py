@@ -8,7 +8,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -17,7 +17,16 @@ from . import ai, leaderboard, progress
 from .forms import ProfileForm, SignupForm
 from .minigames import MINIGAMES
 from .models import AdvisorTip, GameScore, Profile
-from .schools import LOCATION_ICONS, LOCATION_NAMES, LOCATIONS, MAP_PINS, SCHOOL_NAMES, SOCIAL_SLUGS
+from .schools import (
+    BOARD_SPOTS,
+    DEAN_SPOT,
+    LOCATION_ICONS,
+    LOCATION_NAMES,
+    LOCATIONS,
+    MAP_PINS,
+    SCHOOL_NAMES,
+    SOCIAL_SLUGS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +46,29 @@ def _tips_left_today(user):
     since = timezone.now() - timedelta(days=1)
     used = AdvisorTip.objects.filter(user=user, created_at__gte=since).count()
     return max(settings.ADVISOR_DAILY_LIMIT - used, 0)
+
+
+def start_spot(profile):
+    """Where the bulldog starts on the campus board: its saved spot, else home, else the Dean."""
+    if profile is None:
+        return DEAN_SPOT
+    if profile.board_spot in BOARD_SPOTS:
+        return profile.board_spot
+    return profile.home_school
+
+
+@login_required
+@require_POST
+def board_spot(request):
+    """Remember where the bulldog stopped. Body: JSON {"spot": "<slug>"}."""
+    try:
+        spot = json.loads(request.body)["spot"]
+    except (ValueError, KeyError, TypeError):
+        spot = None
+    if spot not in BOARD_SPOTS:
+        return JsonResponse({"error": "Unknown spot."}, status=400)
+    Profile.objects.filter(user=request.user).update(board_spot=spot)
+    return HttpResponse(status=204)
 
 
 @login_required

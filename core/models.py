@@ -31,6 +31,8 @@ class Profile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     home_school = models.CharField(max_length=20, choices=SCHOOLS)
     avatar = models.CharField(max_length=20, choices=AVATAR_CHOICES)
+    # Where the bulldog last stood on the campus board (a BOARD_SPOTS slug, or blank).
+    board_spot = models.CharField(max_length=20, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     @property

@@ -20,6 +20,7 @@ from .minigames import MINIGAMES
 from .models import ABEvent, AdvisorTip, GameScore, Graduation, Profile
 from .progress import SCHOOL_SLUGS, results_by_place
 from .schools import LOCATIONS
+from .views import start_spot
 
 User = get_user_model()
 
@@ -897,3 +898,49 @@ class SeedCommandTests(TestCase):
         response = self.client.get(reverse("leaderboard"))
         self.assertContains(response, "demo-ana")
         self.assertNotContains(response, "No graduates yet")
+
+
+class BoardSpotTests(TestCase):
+    """The campus board remembers where the player's bulldog last stood."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="hopper", password="A-strong-test-password-42")
+        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        self.client.force_login(self.user)
+
+    def post_spot(self, body):
+        return self.client.post(reverse("board_spot"), body, content_type="application/json")
+
+    def test_saves_a_valid_spot(self):
+        response = self.post_spot('{"spot": "drama"}')
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "drama")
+
+    def test_dean_is_a_valid_spot(self):
+        self.post_spot('{"spot": "dean"}')
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "dean")
+
+    def test_rejects_unknown_spot(self):
+        for body in ['{"spot": "route34"}', '{"spot": 3}', "not json", "{}"]:
+            self.assertEqual(self.post_spot(body).status_code, 400, body)
+        self.assertEqual(Profile.objects.get(user=self.user).board_spot, "")
+
+    def test_requires_login_and_post(self):
+        self.assertEqual(self.client.get(reverse("board_spot")).status_code, 405)
+        self.client.logout()
+        response = self.post_spot('{"spot": "law"}')
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('board_spot')}")
+
+    def test_spot_without_profile_is_ignored(self):
+        Profile.objects.filter(user=self.user).delete()
+        self.assertEqual(self.post_spot('{"spot": "law"}').status_code, 204)
+        self.assertFalse(Profile.objects.exists())
+
+    def test_start_spot_falls_back_when_saved_spot_is_unknown(self):
+        profile = Profile.objects.get(user=self.user)
+        self.assertEqual(start_spot(profile), "law")
+        profile.board_spot = "old-place"
+        self.assertEqual(start_spot(profile), "law")
+        profile.board_spot = "gryphons"
+        self.assertEqual(start_spot(profile), "gryphons")
+        self.assertEqual(start_spot(None), "dean")
