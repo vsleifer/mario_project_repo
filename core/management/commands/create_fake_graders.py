@@ -2,6 +2,7 @@ import json
 import os
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 
 
@@ -22,6 +23,8 @@ class Command(BaseCommand):
             raise CommandError("GRADER_ACCOUNTS_JSON must be a JSON list.")
 
         user_model = get_user_model()
+        # Graders may read the error log at /errors/ (see core/error_tracking.py).
+        error_log = Permission.objects.get(content_type__app_label="core", codename="view_errorevent")
         created_count = 0
         for account in accounts:
             if not isinstance(account, dict):
@@ -36,5 +39,6 @@ class Command(BaseCommand):
             if not user_model.objects.filter(username=username).exists():
                 user_model.objects.create_user(username=username, password=password)
                 created_count += 1
+            user_model.objects.get(username=username).user_permissions.add(error_log)
 
         self.stdout.write(self.style.SUCCESS(f"Created {created_count} grader account(s)."))

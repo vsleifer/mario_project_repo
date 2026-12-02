@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Error log · Grad School Party{% endblock %}
+
+{% block content %}
+<section class="dashboard dashboard-wide errors-page">
+  <p class="eyebrow">Behind the scenes</p>
+  <h1>Error log</h1>
+  <p class="intro">Every server crash on this site is recorded here. Repeats of the same bug share a row and add to its count. Mark a bug resolved once it's fixed; if it happens again, it comes back as open.</p>
+
+  <form class="errors-test" method="post" action="{% url 'trigger_test_error' %}">
+    {% csrf_token %}
+    <button class="primary-button" type="submit">Trigger a test error</button>
+    <p class="board-empty">This crashes the app on purpose and shows the error page. Come back here and the crash is at the top of the list.</p>
+  </form>
+
+  <h2 class="section-title">Open ({{ open_events|length }})</h2>
+  {% include "core/includes/error_table.html" with events=open_events empty="No open errors. Nothing has crashed since the last fix." %}
+
+  <h2 class="section-title">Resolved ({{ resolved_events|length }})</h2>
+  {% include "core/includes/error_table.html" with events=resolved_events empty="Nothing marked resolved yet." %}
+</section>
+{% endblock %}

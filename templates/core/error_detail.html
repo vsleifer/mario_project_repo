@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ event.exception_type }} · Error log{% endblock %}
+
+{% block content %}
+<section class="dashboard dashboard-wide errors-page">
+  <p class="eyebrow"><a href="{% url 'error_list' %}">← Error log</a></p>
+  <h1 class="error-title">{{ event.exception_type }}</h1>
+  <p class="intro">{{ event.message|default:"(no message)" }}</p>
+
+  <div class="board-card">
+    <table class="rank-table">
+      <tbody>
+        <tr><th scope="row">Status</th><td>{% if event.is_resolved %}Resolved {{ event.resolved_at|date:"M j, H:i" }}{% else %}Open{% endif %}</td></tr>
+        <tr><th scope="row">Where in the code</th><td>{{ event.location }}</td></tr>
+        <tr><th scope="row">Times it happened</th><td>{{ event.count }}</td></tr>
+        <tr><th scope="row">First seen</th><td>{{ event.first_seen|date:"M j Y, H:i" }}</td></tr>
+        <tr><th scope="row">Last seen</th><td>{{ event.last_seen|date:"M j Y, H:i" }}</td></tr>
+        <tr><th scope="row">Last page</th><td>{{ event.method }} {{ event.path }}</td></tr>
+        <tr><th scope="row">Last user</th><td>{{ event.user.username|default:"not logged in" }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if not event.is_resolved %}
+    <form class="errors-test" method="post" action="{% url 'resolve_error' event.pk %}">
+      {% csrf_token %}
+      <button class="primary-button" type="submit">Mark resolved</button>
+    </form>
+  {% endif %}
+
+  <h2 class="section-title">Traceback (latest occurrence)</h2>
+  <pre class="traceback">{{ event.traceback }}</pre>
+</section>
+{% endblock %}

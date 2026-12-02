@@ -1,0 +1,21 @@
+{% if events %}
+  <div class="board-card">
+    <table class="rank-table">
+      <thead>
+        <tr><th scope="col">Error</th><th scope="col" class="hide-narrow">Page</th><th scope="col" class="num">Times</th><th scope="col">Last seen</th></tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <th scope="row"><a href="{% url 'error_detail' event.pk %}">{{ event.exception_type }}</a><br><small>{{ event.location }}</small></th>
+            <td class="hide-narrow">{{ event.method }} {{ event.path }}</td>
+            <td class="num">{{ event.count }}</td>
+            <td>{{ event.last_seen|date:"M j, H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="board-empty">{{ empty }}</p>
+{% endif %}

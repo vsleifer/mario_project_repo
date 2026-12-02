@@ -7,17 +7,21 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.db import OperationalError
+from django.db.models import QuerySet
 from django.test import TestCase, override_settings
+from django.test.client import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from . import ai
 from .ai import AdvisorUnavailable
+from .error_tracking import DeliberateTestError, record_exception
 from .management.commands.seed import DEMO_PLAYERS
 from .minigames import MINIGAMES
-from .models import ABEvent, AdvisorTip, GameScore, Graduation, Profile
+from .models import ABEvent, AdvisorTip, ErrorEvent, GameScore, Graduation, Profile
 from .progress import SCHOOL_SLUGS, results_by_place
 from .schools import LOCATIONS
 
@@ -897,3 +901,126 @@ class SeedCommandTests(TestCase):
         response = self.client.get(reverse("leaderboard"))
         self.assertContains(response, "demo-ana")
         self.assertNotContains(response, "No graduates yet")
+
+
+def _crash(message="boom"):
+    """Raise and catch an exception so it has a real traceback through this file."""
+    try:
+        raise ValueError(message)
+    except ValueError as exc:
+        return exc
+
+
+class ErrorTrackingTests(TestCase):
+    def setUp(self):
+        self.viewer = User.objects.create_user(username="ops", password="A-strong-test-password-42")
+        self.viewer.user_permissions.add(
+            Permission.objects.get(content_type__app_label="core", codename="view_errorevent")
+        )
+        # A client that returns the 500 page instead of re-raising, like a real browser sees.
+        self.browser = Client(raise_request_exception=False)
+        self.browser.force_login(self.viewer)
+
+    def test_a_crash_in_a_view_is_recorded_and_the_user_gets_the_500_page(self):
+        with self.assertLogs("django.request", level="ERROR"):
+            response = self.browser.post(reverse("trigger_test_error"))
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "Something broke", status_code=500)
+        event = ErrorEvent.objects.get()
+        self.assertEqual(event.exception_type, "core.error_tracking.DeliberateTestError")
+        self.assertEqual(event.location, "core/error_tracking.py in trigger_test_error")
+        self.assertIn("triggered by ops", event.message)
+        self.assertEqual((event.path, event.method, event.user), ("/errors/test/", "POST", self.viewer))
+        self.assertIn("Traceback", event.traceback)
+        self.assertEqual(event.count, 1)
+
+    def test_the_same_bug_twice_is_one_row_with_count_two(self):
+        record_exception(_crash("first"))
+        record_exception(_crash("second"))
+        event = ErrorEvent.objects.get()
+        self.assertEqual(event.count, 2)
+        self.assertEqual(event.message, "second")  # keeps the latest details
+        self.assertEqual(event.location, "core/tests.py in _crash")
+
+    def test_different_bugs_get_different_rows(self):
+        record_exception(_crash())
+        try:
+            raise DeliberateTestError("other")
+        except DeliberateTestError as exc:
+            record_exception(exc)
+        self.assertEqual(ErrorEvent.objects.count(), 2)
+
+    def test_a_resolved_bug_reopens_when_it_happens_again(self):
+        event = record_exception(_crash())
+        self.browser.post(reverse("resolve_error", args=[event.pk]))
+        event.refresh_from_db()
+        self.assertTrue(event.is_resolved)
+        record_exception(_crash())
+        event.refresh_from_db()
+        self.assertFalse(event.is_resolved)
+        self.assertEqual(event.count, 2)
+
+    def test_recording_never_raises_even_if_the_database_fails(self):
+        with (
+            patch.object(QuerySet, "update", side_effect=OperationalError("database is down")),
+            self.assertLogs("core.error_tracking", level="ERROR") as logs,
+        ):
+            self.assertIsNone(record_exception(_crash()))
+        self.assertIn("Could not record an error", logs.output[0])
+
+    def test_a_crash_while_the_database_is_down_still_returns_the_500_page(self):
+        with (
+            patch.object(QuerySet, "update", side_effect=OperationalError("database is down")),
+            self.assertLogs("core.error_tracking", level="ERROR"),
+            self.assertLogs("django.request", level="ERROR"),
+        ):
+            response = self.browser.post(reverse("trigger_test_error"))
+        self.assertEqual(response.status_code, 500)
+
+    def test_long_tracebacks_keep_the_end(self):
+        event = record_exception(_crash("x" * 50_000))
+        self.assertLessEqual(len(event.message), 1000)
+        self.assertLessEqual(len(event.traceback), 20_100)
+        self.assertTrue(event.traceback.rstrip().endswith("x"))
+
+    def test_handled_errors_like_404_are_not_recorded(self):
+        self.browser.get(reverse("error_detail", args=[999]))
+        self.browser.get("/no-such-page/")
+        self.assertEqual(ErrorEvent.objects.count(), 0)
+
+    def test_list_and_detail_pages_show_the_error(self):
+        event = record_exception(_crash("visible message"))
+        response = self.browser.get(reverse("error_list"))
+        self.assertContains(response, "builtins.ValueError")
+        self.assertContains(response, "Open (1)")
+        response = self.browser.get(reverse("error_detail", args=[event.pk]))
+        self.assertContains(response, "visible message")
+        self.assertContains(response, "Mark resolved")
+
+    def test_ordinary_players_cannot_see_or_trigger_errors(self):
+        record_exception(_crash())
+        player = User.objects.create_user(username="player", password="A-strong-test-password-42")
+        self.client.force_login(player)
+        self.assertEqual(self.client.get(reverse("error_list")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("trigger_test_error")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("dashboard")), "Error log")
+
+    def test_logged_out_visitors_are_sent_to_log_in(self):
+        self.client.logout()
+        response = self.client.get(reverse("error_list"))
+        self.assertRedirects(response, f"{reverse('login')}?next=/errors/")
+
+    def test_test_error_button_needs_post(self):
+        self.assertEqual(self.browser.get(reverse("trigger_test_error")).status_code, 405)
+        self.assertEqual(ErrorEvent.objects.count(), 0)
+
+    def test_graders_get_the_error_log_permission(self):
+        User.objects.create_user(username="grader-old", password="Old-pass-123")  # existed before this change
+        env = {"GRADER_ACCOUNTS_JSON": json.dumps([
+            {"username": "grader-old", "password": "Old-pass-123"},
+            {"username": "grader-new", "password": "New-pass-456"},
+        ])}
+        with patch.dict(os.environ, env):
+            call_command("create_fake_graders", stdout=StringIO())
+        for name in ("grader-old", "grader-new"):
+            self.assertTrue(User.objects.get(username=name).has_perm("core.view_errorevent"))
