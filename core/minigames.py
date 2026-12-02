@@ -20,8 +20,11 @@ MINIGAMES = {
         "template": "core/games/law_stack.html",
         "credits_label": "Law credits",
         "pass_score": 20,
-        # 45 s round; 1 point per book, 2 for a perfect drop; at most ~1 drop/s.
-        "max_score": 100,
+        # No clock: the round ends on the first miss. 1 point per book, 2 for a
+        # perfect drop. Books speed up to 900 px/s by the 86th, where the 5 px
+        # perfect window lasts ~11 ms, so the pile shrinks to nothing soon
+        # after. 200 perfect drops (400) is far past any human round.
+        "max_score": 400,
     },
     "som": {
         "title": "SOMchella",
@@ -42,14 +45,17 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/sugarbush.js",
         "place": "School of the Environment · Yale-Myers Forest",
-        "intro": "Sap is running in the sugar maples. Tap a bucket to collect it: fuller buckets earn more syrup, but a bucket that overflows spills everything. You have 45 seconds.",
-        "controls": "Tap or click a bucket, or press keys 1–5.",
-        "over_title": "Sap season's over",
+        "intro": "Sap is dripping from the sugar maples. Slide your bucket to catch every drop: golden drops are worth 3, and catching drops in a row builds a combo up to ×4. Dodge the icicles and pinecones. A drop that hits the snow, or a hazard in your bucket, costs one of your three lives. The drips come faster and faster until you run out.",
+        "controls": "Move with your mouse or finger, or use ← → (A / D).",
+        "over_title": "Out of buckets",
         "credits_label": "Environment credits",
         "pass_score": 80,
-        # 5 trees; fastest fill is ~1.9 s per bucket; 3 points per full bucket:
-        # 45 / 1.9 x 3 x 5 ~ 355.
-        "max_score": 400,
+        # No clock; three lives. Drips speed up to one every 0.3 s at ~70 s, and
+        # then the bucket can't always cross the forest in time, so rounds end.
+        # Simulated players, 200 rounds each (median / best): 0.45 s reaction
+        # 63 / 199, 0.3 s 205 / 390, 0.2 s 251 / 461, an instant and exact bot
+        # 350 / 866 (its longest round, 123 s). 1,500 leaves headroom.
+        "max_score": 1500,
     },
     "gryphons": {
         "title": "Last Call at Gryphon's",
@@ -69,14 +75,18 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/suture.js",
         "place": "School of Medicine · Simulation Center",
-        "intro": "Practice your stitches on a suture pad. Drag the needle through each dot in order. Landing close to the center scores double, and finishing an incision earns a bonus. You have 45 seconds.",
+        "intro": "Your patient's vitals are slipping. Drag the needle through each dot in order: every stitch tops the vitals up, a stitch close to the center scores double, and closing an incision gives a big boost. Five perfect stitches in a row build a combo. Each incision has more, smaller dots and drains faster, and the round ends if the vitals flatline. Hitting the wrong dot costs vitals.",
         "controls": "Drag with your mouse or finger.",
-        "over_title": "Scrubbing out",
+        "over_title": "Flatline: scrubbing out",
         "credits_label": "Medicine credits",
         "pass_score": 100,
-        # Each incision: <= 9 stitches x 2 + 5 bonus = 23; a very fast hand
-        # needs ~1.5 s plus the 0.8 s pause: 45 / 2.3 x 23 ~ 450.
-        "max_score": 600,
+        # No clock; ends when vitals hit 0. The drain grows by 1.6/s per
+        # incision while dots shrink, so rounds end. Simulated players, 200
+        # rounds each (median / best): 1 stitch/s within 8 px 100 / 136,
+        # 1.5/s 6 px 186 / 222, 2/s 4 px 365 / 430, 3/s 3 px 764 / 966. A bot
+        # stitching 8 times a second dead-center scores ~6,500, so 3,000 sits
+        # well above any human and still rejects that.
+        "max_score": 3000,
     },
     "drama": {
         "title": "Quick Change",

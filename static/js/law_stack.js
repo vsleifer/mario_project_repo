@@ -1,5 +1,6 @@
 // Library Stack: the Law School minigame. Drop books onto a growing pile;
-// overhang falls off, missing the pile ends the round. 45-second rounds.
+// overhang falls off, and missing the pile ends the round. There is no clock:
+// the round lasts until you miss, and each book slides in faster than the last.
 (function () {
   "use strict";
 
@@ -14,7 +15,6 @@
   canvas.height = H * dpr;
   ctx.scale(dpr, dpr);
 
-  var ROUND_SECONDS = 45;
   var BOOK_H = 24;
   var DESK_Y = H - 70;          // top of the reading-room desk, in world space
   var START_W = 190;
@@ -23,7 +23,7 @@
 
   var hud = {
     score: root.querySelector('[data-hud="score"]'),
-    time: root.querySelector('[data-hud="time"]'),
+    books: root.querySelector('[data-hud="books"]'),
     best: root.querySelector('[data-hud="best"]')
   };
   var startPanel = root.querySelector('[data-panel="start"]');
@@ -33,7 +33,7 @@
   var csrfToken = root.querySelector("input[name=csrfmiddlewaretoken]").value;
 
   var state = "ready";          // ready | playing | over
-  var stack, moving, falling, score, timeLeft, camera, lastTs, flash;
+  var stack, moving, falling, score, camera, lastTs, flash;
 
   function bookAt(level, x, w, color) {
     return { x: x, w: w, level: level, color: color, title: Math.random() };
@@ -43,7 +43,6 @@
     stack = [bookAt(0, (W - START_W) / 2, START_W, "#5b3b24")];   // level 0 is the desk
     falling = [];
     score = 0;
-    timeLeft = ROUND_SECONDS;
     camera = 0;
     flash = 0;
     spawn();
@@ -53,7 +52,8 @@
   function spawn() {
     var top = stack[stack.length - 1];
     var fromLeft = stack.length % 2 === 1;
-    var speed = Math.min(130 + stack.length * 9, 430);
+    // Speeds up with every book, so a round can't go on forever.
+    var speed = Math.min(130 + stack.length * 9, 900);
     moving = bookAt(stack.length, fromLeft ? -top.w * 0.5 : W - top.w * 0.5, top.w,
       SPINES[stack.length % SPINES.length]);
     moving.dir = fromLeft ? 1 : -1;
@@ -137,20 +137,10 @@
 
   function updateHud() {
     hud.score.textContent = score;
-    hud.time.textContent = Math.ceil(timeLeft);
+    hud.books.textContent = stack.length - 1;
   }
 
   function update(dt) {
-    if (state === "playing") {
-      timeLeft -= dt;
-      if (timeLeft <= 0) {
-        timeLeft = 0;
-        updateHud();
-        end();
-      } else {
-        hud.time.textContent = Math.ceil(timeLeft);
-      }
-    }
     if (moving && state === "playing") {
       moving.x += moving.dir * moving.speed * dt;
       var minX = -moving.w * 0.6, maxX = W - moving.w * 0.4;

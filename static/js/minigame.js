@@ -1,7 +1,8 @@
 // Shared engine for the canvas minigames on core/games/game.html.
 //
 // A game calls MiniGame.create(spec) with:
-//   seconds            round length
+//   seconds            round length, or null for a round that runs until the
+//                      game calls g.end() (the player runs out of lives, etc.)
 //   reset(g, starting) set up a fresh round (g.score is already 0); starting is
 //                      false for the preview drawn behind the Start button
 //   update(g, dt)      advance the game by dt seconds while playing
@@ -45,7 +46,7 @@
       state: "ready",          // ready | playing | over
       score: 0,
       time: 0,                 // seconds since the round started
-      timeLeft: spec.seconds,
+      timeLeft: spec.seconds || Infinity,
       muted: function () { return !!(muteBox && muteBox.checked); },
       add: function (points) {
         g.score = Math.max(0, g.score + points);
@@ -57,12 +58,19 @@
       end: end
     };
 
-    hud.time.textContent = spec.seconds;
+    var timed = !!spec.seconds;
+    if (timed) {
+      hud.time.textContent = spec.seconds;
+    } else {
+      // Untimed games hide the clock; they show lives or vitals in the status slot.
+      var timeWrap = root.querySelector('[data-hud="time-wrap"]');
+      if (timeWrap) timeWrap.hidden = true;
+    }
 
     function start() {
       g.score = 0;
       g.time = 0;
-      g.timeLeft = spec.seconds;
+      g.timeLeft = timed ? spec.seconds : Infinity;
       g.status("");
       hud.score.textContent = "0";
       spec.reset(g, true);
@@ -109,10 +117,12 @@
       lastTs = ts;
       if (g.state === "playing") {
         g.time += dt;
-        g.timeLeft = Math.max(0, spec.seconds - g.time);
-        hud.time.textContent = Math.ceil(g.timeLeft);
+        if (timed) {
+          g.timeLeft = Math.max(0, spec.seconds - g.time);
+          hud.time.textContent = Math.ceil(g.timeLeft);
+        }
         spec.update(g, dt);
-        if (g.timeLeft <= 0) end();
+        if (timed && g.timeLeft <= 0) end();
       }
       spec.draw(g, ctx);
       requestAnimationFrame(frame);
