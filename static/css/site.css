@@ -1592,6 +1592,61 @@ h1 {
   pointer-events: none;
 }
 
+/* Floating name tags over the buildings, positioned by board.js. */
+.board-tags .tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 9px 4px;
+  border: 2px solid #fff;
+  border-radius: 7px;
+  background: var(--yale);
+  color: #fff;
+  font: 13px/1.1 var(--varsity);
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 22%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.board-tags .tag::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #fff;
+}
+
+.board-tags .tag small {
+  display: none;
+  margin-top: 2px;
+  color: #ffd88a;
+  font: 700 11px/1.2 var(--body);
+  text-transform: none;
+}
+
+.board-tags .tag:hover { z-index: 2; }
+.board-tags .tag:hover small,
+.board-tags .tag.here small { display: block; }
+.board-tags .tag.is-passed small { color: #9fe6bd; }
+.board-tags .tag.here { background: var(--pop); color: var(--ink); }
+.board-tags .tag.here small { color: var(--ink); }
+
+.board-tags .tag-you {
+  padding: 1px 6px 2px;
+  background: var(--pop);
+  color: var(--ink);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .board-tags .tag { padding: 2px 6px 3px; border-width: 1.5px; font-size: 10px; }
+}
+
 /* Stop buttons: one finger-sized button per place, plus Ask the Dean. */
 .board-stops {
   margin-top: 16px;
@@ -1641,6 +1696,9 @@ h1 {
   transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.2s, visibility 0s 0.35s;
 }
 
+/* No slide on the first paint: the card starts hidden instead of sliding away. */
+.campus-board.is-3d:not(.is-ready) .tip-card { transition: none; }
+
 .campus-board.is-3d .tip-card.is-open {
   transform: none;
   opacity: 1;
@@ -1673,5 +1731,8 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .campus-board.is-3d .tip-card,
-  .campus-board.is-3d .tip-card.is-open { transition: none; }
+  /* No slide on the first paint: the card starts hidden instead of sliding away. */
+.campus-board.is-3d:not(.is-ready) .tip-card { transition: none; }
+
+.campus-board.is-3d .tip-card.is-open { transition: none; }
 }
