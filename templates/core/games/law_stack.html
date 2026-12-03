@@ -7,16 +7,17 @@
 <section class="dashboard game-page">
   <p class="eyebrow">Law School · Lillian Goldman Law Library</p>
   <h1>{{ game.title }}</h1>
-  <p class="intro">Finals week, and the casebooks won't shelve themselves. Drop each book onto the pile: whatever hangs over the edge falls off. You have 45 seconds. A perfectly lined-up book is worth double.</p>
+  <p class="intro">Finals week, and the casebooks won't shelve themselves. Drop each book onto the pile: whatever hangs over the edge falls off, so the pile gets narrower. Each book slides in faster than the last, and the round ends when a book misses the pile. A perfectly lined-up book is worth double and keeps its full width.</p>
   {% if game.pass_score %}<p class="pass-mark">Pass mark: score <strong>{{ game.pass_score }}</strong> in one round{% if best_score >= game.pass_score %} · <span class="pass-done">★ You've passed</span>{% endif %}</p>{% endif %}
 
   <div id="law-stack" class="game-shell"
        data-score-url="{% url 'submit_score' school_slug %}"
-       data-max-score="{{ game.max_score }}">
+       data-max-score="{{ game.max_score }}"
+       data-pass-score="{{ game.pass_score|default:0 }}">
     {% csrf_token %}
     <div class="game-hud" aria-live="polite">
       <span>Score <strong data-hud="score">0</strong></span>
-      <span>Time <strong data-hud="time">45</strong>s</span>
+      <span>Books <strong data-hud="books">0</strong></span>
       <span>Best <strong data-hud="best">{{ best_score }}</strong></span>
     </div>
     <div class="game-stage">
@@ -27,9 +28,13 @@
         <button class="primary-button" type="button" data-action="start">Start</button>
       </div>
       <div class="game-overlay" data-panel="over" hidden>
-        <p class="game-overlay-title">Time to file your brief</p>
+        <p class="game-overlay-title">The pile came down</p>
         <p>You scored <strong data-result="score">0</strong>.</p>
         <p class="game-save" data-result="save">Saving…</p>
+        <div class="game-dean">
+          {% include "core/includes/dean_dan.html" with dan_class="dean-dan-sm" %}
+          <p class="game-dean-says" data-result="dean"></p>
+        </div>
         <div class="game-actions">
           <button class="primary-button" type="button" data-action="start">Play again</button>
           <a class="text-button" href="{% url 'dashboard' %}">Back to the map</a>
@@ -39,5 +44,7 @@
   </div>
   <p class="form-footnote"><a href="{% url 'dashboard' %}">Back to the campus map</a></p>
 </section>
+<script src="{% static 'js/minigame.js' %}" defer></script>
+<script src="{% static 'js/games/art.js' %}" defer></script>
 <script src="{% static 'js/law_stack.js' %}" defer></script>
 {% endblock %}

@@ -606,6 +606,13 @@ class MoreMinigamesTests(TestCase):
             self.assertEqual(too_high.status_code, 400, slug)
             self.assertEqual(GameScore.objects.filter(user=self.user, school=slug).count(), 1)
 
+    def test_every_game_page_uses_the_shared_art_kit_and_dean_dan(self):
+        for slug in MINIGAMES:
+            response = self.client.get(reverse("play_school", args=[slug]))
+            self.assertContains(response, "js/games/art.js", msg_prefix=slug)
+            self.assertContains(response, 'data-result="dean"', msg_prefix=slug)
+            self.assertContains(response, f'data-pass-score="{MINIGAMES[slug].get("pass_score", 0)}"', msg_prefix=slug)
+
     def test_every_location_has_a_game(self):
         self.assertEqual({slug for slug, _ in LOCATIONS}, set(MINIGAMES))
         for slug, _ in LOCATIONS:
@@ -666,7 +673,8 @@ class DeanUsesResultsTests(TestCase):
         system, user_prompt = (m["content"] for m in mock_completion.call_args.args[0])
         self.assertIn("mention one specific result", system)
         self.assertIn("Library Stack (Law): best 25, most recent 9, pass mark 20 (passed)", user_prompt)
-        self.assertIn("Quick Change (Drama): best 12, most recent 12, pass mark 40 (not passed yet)", user_prompt)
+        drama_bar = MINIGAMES["drama"]["pass_score"]
+        self.assertIn(f"Quick Change (Drama): best 12, most recent 12, pass mark {drama_bar} (not passed yet)", user_prompt)
         self.assertIn("Not played yet: SOMchella (SOM)", user_prompt)
 
     @patch("core.ai.request_completion", return_value="Start anywhere!")

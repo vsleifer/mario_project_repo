@@ -12,12 +12,13 @@
 
   <div id="minigame" class="game-shell"
        data-score-url="{% url 'submit_score' school_slug %}"
-       data-credits-label="{{ game.credits_label }}">
+       data-credits-label="{{ game.credits_label }}"
+       data-pass-score="{{ game.pass_score|default:0 }}">
     {% csrf_token %}
     <div class="game-hud" aria-live="polite">
       <span>Score <strong data-hud="score">0</strong></span>
       <span data-hud="status"></span>
-      <span>Time <strong data-hud="time">–</strong>s</span>
+      <span data-hud="time-wrap">Time <strong data-hud="time">–</strong>s</span>
       <span>Best <strong data-hud="best">{{ best_score }}</strong></span>
     </div>
     <div class="game-stage">
@@ -31,6 +32,10 @@
         <p class="game-overlay-title">{{ game.over_title }}</p>
         <p>You scored <strong data-result="score">0</strong>.</p>
         <p class="game-save" data-result="save">Saving…</p>
+        <div class="game-dean">
+          {% include "core/includes/dean_dan.html" with dan_class="dean-dan-sm" %}
+          <p class="game-dean-says" data-result="dean"></p>
+        </div>
         <div class="game-actions">
           <button class="primary-button" type="button" data-action="start">Play again</button>
           <a class="text-button" href="{% url 'dashboard' %}">Back to the map</a>
@@ -44,5 +49,6 @@
   <p class="form-footnote"><a href="{% url 'dashboard' %}">Back to the campus map</a></p>
 </section>
 <script src="{% static 'js/minigame.js' %}" defer></script>
+<script src="{% static 'js/games/art.js' %}" defer></script>
 <script src="{% static game.script %}" defer></script>
 {% endblock %}

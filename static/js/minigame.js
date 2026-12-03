@@ -1,7 +1,8 @@
 // Shared engine for the canvas minigames on core/games/game.html.
 //
 // A game calls MiniGame.create(spec) with:
-//   seconds            round length
+//   seconds            round length, or null for a round that runs until the
+//                      game calls g.end() (the player runs out of lives, etc.)
 //   reset(g, starting) set up a fresh round (g.score is already 0); starting is
 //                      false for the preview drawn behind the Start button
 //   update(g, dt)      advance the game by dt seconds while playing
@@ -45,7 +46,7 @@
       state: "ready",          // ready | playing | over
       score: 0,
       time: 0,                 // seconds since the round started
-      timeLeft: spec.seconds,
+      timeLeft: spec.seconds || Infinity,
       muted: function () { return !!(muteBox && muteBox.checked); },
       add: function (points) {
         g.score = Math.max(0, g.score + points);
@@ -57,12 +58,19 @@
       end: end
     };
 
-    hud.time.textContent = spec.seconds;
+    var timed = !!spec.seconds;
+    if (timed) {
+      hud.time.textContent = spec.seconds;
+    } else {
+      // Untimed games hide the clock; they show lives or vitals in the status slot.
+      var timeWrap = root.querySelector('[data-hud="time-wrap"]');
+      if (timeWrap) timeWrap.hidden = true;
+    }
 
     function start() {
       g.score = 0;
       g.time = 0;
-      g.timeLeft = spec.seconds;
+      g.timeLeft = timed ? spec.seconds : Infinity;
       g.status("");
       hud.score.textContent = "0";
       spec.reset(g, true);
@@ -78,6 +86,7 @@
       if (spec.onEnd) spec.onEnd(g);
       resultScore.textContent = g.score;
       resultSave.textContent = "Saving your score…";
+      deanSays(root, g.score, Number(hud.best.textContent), spec.deanLines);
       overPanel.hidden = false;
       save(g.score);
     }
@@ -109,10 +118,12 @@
       lastTs = ts;
       if (g.state === "playing") {
         g.time += dt;
-        g.timeLeft = Math.max(0, spec.seconds - g.time);
-        hud.time.textContent = Math.ceil(g.timeLeft);
+        if (timed) {
+          g.timeLeft = Math.max(0, spec.seconds - g.time);
+          hud.time.textContent = Math.ceil(g.timeLeft);
+        }
         spec.update(g, dt);
-        if (g.timeLeft <= 0) end();
+        if (timed && g.timeLeft <= 0) end();
       }
       spec.draw(g, ctx);
       requestAnimationFrame(frame);
@@ -161,6 +172,23 @@
     return g;
   }
 
+  // Dean Dan's reaction on the end screen, from the score, the pass mark and
+  // the player's previous best. Shared by every game, including Library Stack.
+  function deanSays(root, score, best, custom) {
+    var line = root.querySelector('[data-result="dean"]');
+    if (!line) return;
+    var pass = Number(root.dataset.passScore || 0);
+    var lines = custom || {};
+    var text;
+    if (score > best && pass && score >= pass && best < pass) text = lines.firstPass || "A new best, and that's a pass! Bark-tastic.";
+    else if (score > best && best > 0) text = lines.best || "New personal best! The whole campus heard about it.";
+    else if (pass && score >= pass) text = lines.pass || "That clears the pass mark. Nicely done.";
+    else if (pass && score >= pass * 0.7) text = lines.close || "So close to the pass mark. One more round?";
+    else if (!pass && score > 0) text = lines.social || "Good times. That's what Gryphon's is for.";
+    else text = lines.low || "Every great bulldog starts somewhere. Shake it off and go again!";
+    line.textContent = text;
+  }
+
   // Small drawing helpers shared by the games.
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -172,14 +200,20 @@
     ctx.closePath();
   }
 
+  // Floating score text in the site's varsity lettering, with a navy outline
+  // so it reads on any background.
   function popText(ctx, text, x, y, alpha, color) {
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.fillStyle = color || "#ffffff";
-    ctx.font = "700 18px Georgia, serif";
+    ctx.font = "17px Graduate, Rockwell, 'Roboto Slab', Georgia, serif";
     ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#001f40";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color || "#ffffff";
     ctx.fillText(text, x, y);
     ctx.globalAlpha = 1;
   }
 
-  window.MiniGame = { create: create, roundRect: roundRect, popText: popText };
+  window.MiniGame = { create: create, roundRect: roundRect, popText: popText, deanSays: deanSays };
 })();

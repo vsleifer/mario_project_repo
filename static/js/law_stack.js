@@ -1,5 +1,6 @@
 // Library Stack: the Law School minigame. Drop books onto a growing pile;
-// overhang falls off, missing the pile ends the round. 45-second rounds.
+// overhang falls off, and missing the pile ends the round. There is no clock:
+// the round lasts until you miss, and each book slides in faster than the last.
 (function () {
   "use strict";
 
@@ -14,16 +15,16 @@
   canvas.height = H * dpr;
   ctx.scale(dpr, dpr);
 
-  var ROUND_SECONDS = 45;
   var BOOK_H = 24;
-  var DESK_Y = H - 70;          // top of the reading-room desk, in world space
+  var DESK_Y = H - 90;          // top of the reading-room desk, in world space
   var START_W = 190;
   var PERFECT_PX = 5;
-  var SPINES = ["#7b2d26", "#1f4e5f", "#2f5d3a", "#5a3a6e", "#8c6b1f", "#36406b", "#6b2f4a", "#00356b"];
+  // Spine colors from the campus board palette.
+  var SPINES = ["#b5543c", "#22336b", "#3d6b4a", "#c9412b", "#a8774a", "#2a9d8f", "#8e3f2e", "#00356b"];
 
   var hud = {
     score: root.querySelector('[data-hud="score"]'),
-    time: root.querySelector('[data-hud="time"]'),
+    books: root.querySelector('[data-hud="books"]'),
     best: root.querySelector('[data-hud="best"]')
   };
   var startPanel = root.querySelector('[data-panel="start"]');
@@ -33,7 +34,7 @@
   var csrfToken = root.querySelector("input[name=csrfmiddlewaretoken]").value;
 
   var state = "ready";          // ready | playing | over
-  var stack, moving, falling, score, timeLeft, camera, lastTs, flash;
+  var stack, moving, falling, score, camera, lastTs, flash;
 
   function bookAt(level, x, w, color) {
     return { x: x, w: w, level: level, color: color, title: Math.random() };
@@ -43,7 +44,6 @@
     stack = [bookAt(0, (W - START_W) / 2, START_W, "#5b3b24")];   // level 0 is the desk
     falling = [];
     score = 0;
-    timeLeft = ROUND_SECONDS;
     camera = 0;
     flash = 0;
     spawn();
@@ -53,7 +53,9 @@
   function spawn() {
     var top = stack[stack.length - 1];
     var fromLeft = stack.length % 2 === 1;
-    var speed = Math.min(130 + stack.length * 9, 430);
+    // Speeds up with every book, so a round can't go on forever.
+    // A gentle ramp keeps most rounds between about 30 and 65 seconds.
+    var speed = Math.min(110 + stack.length * 5, 900);
     moving = bookAt(stack.length, fromLeft ? -top.w * 0.5 : W - top.w * 0.5, top.w,
       SPINES[stack.length % SPINES.length]);
     moving.dir = fromLeft ? 1 : -1;
@@ -111,6 +113,9 @@
     state = "over";
     resultScore.textContent = score;
     resultSave.textContent = "Saving your score…";
+    MiniGame.deanSays(root, score, Number(hud.best.textContent), {
+      low: "Even the best casebook piles start small. Try again!"
+    });
     overPanel.hidden = false;
     saveScore(score);
   }
@@ -137,20 +142,10 @@
 
   function updateHud() {
     hud.score.textContent = score;
-    hud.time.textContent = Math.ceil(timeLeft);
+    hud.books.textContent = stack.length - 1;
   }
 
   function update(dt) {
-    if (state === "playing") {
-      timeLeft -= dt;
-      if (timeLeft <= 0) {
-        timeLeft = 0;
-        updateHud();
-        end();
-      } else {
-        hud.time.textContent = Math.ceil(timeLeft);
-      }
-    }
     if (moving && state === "playing") {
       moving.x += moving.dir * moving.speed * dt;
       var minX = -moving.w * 0.6, maxX = W - moving.w * 0.4;
@@ -170,73 +165,78 @@
     flash = Math.max(0, flash - dt * 2.5);
   }
 
+  // Drawn with the shared art kit (static/js/games/art.js) so the library
+  // matches the campus board: flat-shaded stone, autumn maples in the windows.
+  var A = window.Art;
+
   function drawBackground() {
-    ctx.fillStyle = "#efe6d2";
+    var C = A.C;
+    ctx.fillStyle = C.stone;
     ctx.fillRect(0, 0, W, H);
-    // Shelves scroll slower than the pile, for depth.
-    var shelfH = 92, offset = (camera * 0.4) % shelfH;
-    for (var y = -shelfH + offset; y < H; y += shelfH) {
-      ctx.fillStyle = "#d9c8a6";
-      ctx.fillRect(0, y, W, shelfH - 10);
-      for (var x = 6, i = 0; x < W - 10; i++) {
-        var w = 9 + ((i * 7 + Math.floor(y)) % 5) * 2;
-        var h = shelfH - 24 - ((i * 13) % 4) * 5;
-        ctx.fillStyle = SPINES[(i + Math.floor(y / shelfH)) % SPINES.length];
-        ctx.globalAlpha = 0.22;
-        ctx.fillRect(x, y + (shelfH - 10 - h), w, h);
-        ctx.globalAlpha = 1;
-        x += w + 2;
+    // Stone courses scroll slower than the pile, for depth.
+    var course = 46, offset = (camera * 0.4) % course;
+    for (var y = -course + offset, row = 0; y < H; y += course, row++) {
+      for (var x = (row % 2) * -40; x < W; x += 80) {
+        ctx.fillStyle = A.shade(C.stone, -0.07);             // mortar line, bottom and right
+        ctx.fillRect(x, y, 80, course);
+        ctx.fillStyle = (row + Math.floor(x / 80)) % 3 === 0 ? A.shade(C.stone, 0.06) : C.stone;
+        ctx.fillRect(x, y, 77, course - 3);
       }
-      ctx.fillStyle = "#a07d4f";
-      ctx.fillRect(0, y + shelfH - 10, W, 10);
     }
-    // Arched reading-room windows, a nod to the library's Gothic hall.
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = "#ffffff";
-    [70, 290].forEach(function (cx) {
-      var top = 40 + (camera * 0.2) % 600;
+    // Gothic reading-room windows with maples outside.
+    [70, 290].forEach(function (cx, i) {
+      var top = 70 + (camera * 0.2) % 600;
+      A.poly(ctx, [[cx - 34, top + 150], [cx - 34, top + 40], [cx, top - 6], [cx + 34, top + 40], [cx + 34, top + 150]], C.stoneDark);
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(cx - 28, top + 120);
-      ctx.lineTo(cx - 28, top + 30);
-      ctx.quadraticCurveTo(cx, top - 10, cx + 28, top + 30);
-      ctx.lineTo(cx + 28, top + 120);
-      ctx.fill();
+      ctx.moveTo(cx - 26, top + 144); ctx.lineTo(cx - 26, top + 42); ctx.lineTo(cx, top + 6);
+      ctx.lineTo(cx + 26, top + 42); ctx.lineTo(cx + 26, top + 144); ctx.closePath();
+      ctx.clip();
+      A.sky(ctx, { W: W }, top, top + 150);
+      A.maple(ctx, cx - 4, top + 150, 0.75, i * 2);
+      ctx.restore();
+      ctx.fillStyle = C.stoneDark;
+      ctx.fillRect(cx - 2, top + 20, 4, 126);
+      ctx.fillRect(cx - 26, top + 90, 52, 4);
     });
-    ctx.globalAlpha = 1;
   }
 
   function drawBook(x, y, w, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, BOOK_H - 2);
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(x, y, w, 4);
+    var h = BOOK_H - 2;
+    A.facetRect(ctx, x, y, w, h, color, 0.6);
+    ctx.fillStyle = A.shade(color, 0.18);
+    ctx.fillRect(x, y, w, 3);
     if (w > 24) {
-      ctx.fillStyle = "#d8b64a";              // gilt bands near each end
-      ctx.fillRect(x + 6, y + 3, 2, BOOK_H - 8);
-      ctx.fillRect(x + w - 8, y + 3, 2, BOOK_H - 8);
+      ctx.fillStyle = A.C.gold;               // gilt bands near each end
+      ctx.fillRect(x + 6, y + 3, 3, h - 6);
+      ctx.fillRect(x + w - 9, y + 3, 3, h - 6);
     }
     if (w > 70) {
-      ctx.fillStyle = "#f3e7c4";              // title label
+      ctx.fillStyle = A.C.cream;              // title label
       ctx.fillRect(x + w / 2 - 18, y + 7, 36, 8);
     }
   }
 
   function draw() {
+    var C = A.C;
     drawBackground();
     ctx.save();
     ctx.translate(0, camera);
 
-    // Desk
+    // Reading-room floor, desk and the bulldog
+    ctx.fillStyle = C.woodDark;
+    ctx.fillRect(0, DESK_Y + 60, W, 400);
     var desk = stack[0];
-    ctx.fillStyle = "#5b3b24";
-    ctx.fillRect(desk.x - 30, DESK_Y, desk.w + 60, 18);
-    ctx.fillStyle = "#3f2818";
-    ctx.fillRect(desk.x - 10, DESK_Y + 18, 14, 60);
-    ctx.fillRect(desk.x + desk.w - 4, DESK_Y + 18, 14, 60);
-    ctx.fillStyle = "#2f6b3f";                  // green banker's-lamp shade
-    ctx.fillRect(desk.x + desk.w + 2, DESK_Y - 22, 26, 10);
-    ctx.fillStyle = "#c9a227";
+    A.facetRect(ctx, desk.x - 30, DESK_Y, desk.w + 60, 18, C.wood, 0.6);
+    A.facetRect(ctx, desk.x - 10, DESK_Y + 18, 14, 60, C.woodDark);
+    A.facetRect(ctx, desk.x + desk.w - 4, DESK_Y + 18, 14, 60, C.woodDark);
+    A.poly(ctx, [[desk.x + desk.w + 2, DESK_Y - 12], [desk.x + desk.w + 8, DESK_Y - 24],
+      [desk.x + desk.w + 22, DESK_Y - 24], [desk.x + desk.w + 28, DESK_Y - 12]], C.pine);  // banker's lamp
+    ctx.fillStyle = C.gold;
     ctx.fillRect(desk.x + desk.w + 13, DESK_Y - 12, 4, 12);
+    A.bulldog(ctx, desk.x - 50, DESK_Y + 60, {
+      scale: 0.8, arms: flash > 0.3 || state === "ready" ? "up" : "down", bob: flash > 0 ? -flash * 6 : 0
+    });
 
     for (var i = 1; i < stack.length; i++) {
       drawBook(stack[i].x, levelY(stack[i].level), stack[i].w, stack[i].color);
@@ -251,14 +251,9 @@
     });
     ctx.restore();
 
-    if (flash > 0) {
-      ctx.globalAlpha = flash;
-      ctx.fillStyle = "#00356b";
-      ctx.font = "700 22px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Perfect! +2", W / 2, 60);
-      ctx.globalAlpha = 1;
-    }
+    A.fallingLeaves(ctx, { W: W, H: H }, (lastTs || 0) / 1000, 6, 0.5);
+    A.banner(ctx, { W: W }, "Library Stack", "Lillian Goldman Law Library");
+    if (flash > 0) MiniGame.popText(ctx, "Perfect! +2", W / 2, 64, flash, C.goldSoft);
   }
 
   function frame(ts) {

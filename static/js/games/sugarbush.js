@@ -1,173 +1,218 @@
-// Sugarbush: the School of the Environment minigame. Five tapped maples fill
-// their buckets at different speeds. Collect a bucket (tap it, or press 1-5)
-// when it's nearly full; an overflowing bucket spills and scores nothing.
+// Sugarbush: the School of the Environment minigame. Sap drips from three
+// tapped maples; slide the bulldog's bucket to catch it. Golden drops are
+// worth more, and acorns and pinecones knock a life off if you catch them. Letting a sap
+// drop hit the snow also costs a life. There is no clock: the round ends when
+// the last of three lives is gone, and the drips come faster as you go.
 (function () {
   "use strict";
 
-  var SECONDS = 45;
-  var TREES = [
-    { x: 70, y: 200 }, { x: 180, y: 180 }, { x: 290, y: 200 },
-    { x: 120, y: 405 }, { x: 240, y: 405 }
-  ];
-  var BUCKET_W = 44, BUCKET_H = 46;
+  var SPOUTS = [60, 180, 300];
+  var SPOUT_Y = 170;
+  var BUCKET_Y = 436, BUCKET_W = 64, BUCKET_H = 42;
+  var A = window.Art;
+  var GROUND_Y = 500;
+  var KEY_SPEED = 420, POINTER_SPEED = 650;   // px/s; the bucket can't teleport
+  var MAX_LIVES = 3;
+  var BATCH = 20;                             // sap drops per syrup batch bonus
+  var EXTRA_LIFE_EVERY = 40;
 
-  var trees, pops, flakes;
+  var bucket, drops, pops, lives, combo, caught, spawnIn, keys, targetX, shake, lastSpout;
 
-  function bucketRect(tree) {
-    return { x: tree.x - BUCKET_W / 2, y: tree.y + 40, w: BUCKET_W, h: BUCKET_H };
+  // Difficulty at t seconds: the gap between drips shrinks from 1.15 s to 0.3 s
+  // (reached at about 70 s), and drops fall faster. Near the end the bucket
+  // can't always cross from one side to the other in time, so rounds finish.
+  function spawnGap(t) { return Math.max(0.3, 1.15 - t * 0.012); }
+  function fallSpeed(t) { return Math.min(150 + t * 3.4, 520); }
+  function hazardChance(t) { return Math.min(0.32, 0.06 + t * 0.003); }
+
+  function multiplier() { return Math.min(4, 1 + Math.floor(combo / 8)); }
+
+  function hudStatus(g) {
+    var hearts = "";
+    for (var i = 0; i < MAX_LIVES; i++) hearts += i < lives ? "♥" : "♡";
+    g.status(hearts + (multiplier() > 1 ? "  ×" + multiplier() : ""));
   }
 
-  function newRate() {
-    return 1 / (3.5 + Math.random() * 2.5);    // a bucket fills in 3.5-6 s at first
+  function pop(text, x, y, color) {
+    pops.push({ text: text, x: x, y: y, life: 0.9, color: color });
   }
 
-  function collect(g, i) {
-    var t = trees[i];
-    if (t.wait > 0) return;
-    var points = t.fill >= 0.85 ? 3 : t.fill >= 0.5 ? 2 : t.fill >= 0.2 ? 1 : 0;
-    var label = points === 3 ? "Full! +3" : points ? "+" + points : "Too early";
+  function loseLife(g, text, x) {
+    lives -= 1;
+    combo = 0;
+    shake = 0.25;
+    pop(text, x, BUCKET_Y - 20, A.C.bad);
+    hudStatus(g);
+    if (lives <= 0) g.end();
+  }
+
+  function spawn(g) {
+    // Usually a different spout from last time, so the bucket has to travel.
+    var i = Math.floor(Math.random() * SPOUTS.length);
+    if (i === lastSpout && Math.random() < 0.6) i = (i + 1 + Math.floor(Math.random() * 2)) % SPOUTS.length;
+    lastSpout = i;
+    var r = Math.random(), kind;
+    var hazard = hazardChance(g.time);
+    if (r < hazard) kind = Math.random() < 0.5 ? "acorn" : "cone";
+    else if (r < hazard + 0.1) kind = "gold";
+    else kind = "sap";
+    drops.push({ x: SPOUTS[i] + (Math.random() - 0.5) * 16, y: SPOUT_Y, vy: fallSpeed(g.time), kind: kind });
+  }
+
+  function catchDrop(g, d) {
+    if (d.kind === "acorn" || d.kind === "cone") {
+      loseLife(g, d.kind === "acorn" ? "Acorn! −1 ♥" : "Pinecone! −1 ♥", d.x);
+      return;
+    }
+    combo += 1;
+    caught += 1;
+    var points = (d.kind === "gold" ? 3 : 1) * multiplier();
     g.add(points);
-    pops.push({ text: label, x: t.x, y: t.y + 20, life: 0.8, color: points ? "#2f5d3a" : "#8a6a3f" });
-    t.fill = 0;
-    t.wait = 0.4;                                // rehanging the bucket
-    t.rate = newRate();
+    pop("+" + points, d.x, BUCKET_Y - 14, d.kind === "gold" ? A.C.bonus : A.C.good);
+    if (combo % 8 === 0 && multiplier() > 1) pop("Combo ×" + multiplier() + "!", 180, 220, A.C.bonus);
+    if (caught % BATCH === 0) {
+      g.add(10);
+      pop("Syrup batch boiled! +10", 180, 250, A.C.bonus);
+    }
+    if (caught % EXTRA_LIFE_EVERY === 0 && lives < MAX_LIVES) {
+      lives += 1;
+      pop("Extra life ♥", 180, 280, A.C.bad);
+    }
+    hudStatus(g);
   }
 
   MiniGame.create({
-    seconds: SECONDS,
+    seconds: null,
 
-    reset: function () {
-      trees = TREES.map(function (pos) {
-        return { x: pos.x, y: pos.y, fill: Math.random() * 0.4, rate: newRate(), wait: 0, spill: 0 };
-      });
+    reset: function (g) {
+      bucket = { x: 180 };
+      targetX = null;
+      keys = { left: false, right: false };
+      drops = [];
       pops = [];
-      flakes = flakes || Array.from({ length: 40 }, function () {
-        return { x: Math.random() * 360, y: Math.random() * 540, s: 0.5 + Math.random() * 1.5 };
-      });
+      lives = MAX_LIVES;
+      combo = 0;
+      caught = 0;
+      spawnIn = 0.6;
+      shake = 0;
+      lastSpout = -1;
+      hudStatus(g);
     },
 
     update: function (g, dt) {
-      var speedUp = 1 + 0.6 * (g.time / SECONDS);  // the sap runs faster as the day warms
-      trees.forEach(function (t) {
-        t.spill = Math.max(0, t.spill - dt);
-        if (t.wait > 0) { t.wait -= dt; return; }
-        t.fill += t.rate * speedUp * dt;
-        if (t.fill >= 1) {
-          t.fill = 0;
-          t.spill = 0.8;
-          t.wait = 1;                              // mopping up costs a second
-          t.rate = newRate();
-          pops.push({ text: "Spilled!", x: t.x, y: t.y + 20, life: 0.9, color: "#b03a2e" });
+      // Move the bucket: held keys win; otherwise ease toward the pointer.
+      var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (dir) {
+        bucket.x += dir * KEY_SPEED * dt;
+        targetX = null;
+      } else if (targetX !== null) {
+        var step = Math.max(-POINTER_SPEED * dt, Math.min(POINTER_SPEED * dt, targetX - bucket.x));
+        bucket.x += step;
+      }
+      bucket.x = Math.max(BUCKET_W / 2, Math.min(g.W - BUCKET_W / 2, bucket.x));
+
+      spawnIn -= dt;
+      if (spawnIn <= 0) {
+        spawn(g);
+        spawnIn = spawnGap(g.time);
+      }
+
+      var kept = [];
+      for (var i = 0; i < drops.length && g.state === "playing"; i++) {
+        var d = drops[i];
+        var prevY = d.y;
+        d.y += d.vy * dt;
+        if (prevY < BUCKET_Y && d.y >= BUCKET_Y && Math.abs(d.x - bucket.x) <= BUCKET_W / 2 + 6) {
+          catchDrop(g, d);
+          continue;
         }
-      });
-      pops.forEach(function (p) { p.life -= dt; p.y -= 25 * dt; });
+        if (d.y >= GROUND_Y) {
+          if (d.kind === "sap") loseLife(g, "Spilled! −1 ♥", d.x);
+          else if (d.kind === "gold") { combo = 0; pop("Missed the gold", d.x, GROUND_Y - 30, A.C.bad); hudStatus(g); }
+          continue;
+        }
+        kept.push(d);
+      }
+      drops = kept;
+
+      shake = Math.max(0, shake - dt);
+      pops.forEach(function (p) { p.life -= dt; p.y -= 30 * dt; });
       pops = pops.filter(function (p) { return p.life > 0; });
     },
 
-    pointer: function (g, type, x, y) {
-      if (type !== "down") return;
-      for (var i = 0; i < trees.length; i++) {
-        var r = bucketRect(trees[i]);
-        if (x >= r.x - 14 && x <= r.x + r.w + 14 && y >= r.y - 20 && y <= r.y + r.h + 14) {
-          collect(g, i);
-          return;
-        }
-      }
+    pointer: function (g, type, x) {
+      if (type === "down" || type === "move") targetX = x;
     },
 
     key: function (g, code, isDown) {
-      var match = /^(Digit|Numpad)([1-5])$/.exec(code);
-      if (!match) return false;
-      if (isDown) collect(g, Number(match[2]) - 1);
-      return true;
+      if (code === "ArrowLeft" || code === "KeyA") { keys.left = isDown; return true; }
+      if (code === "ArrowRight" || code === "KeyD") { keys.right = isDown; return true; }
+      return false;
     },
 
     draw: function (g, ctx) {
-      var t = g.time;
-      // Late-winter sky, distant hills, snow
-      var sky = ctx.createLinearGradient(0, 0, 0, g.H);
-      sky.addColorStop(0, "#cfe3ef");
-      sky.addColorStop(1, "#eef4f2");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, g.W, g.H);
-      ctx.fillStyle = "#9db7a5";
-      ctx.beginPath();
-      ctx.moveTo(0, 120);
-      ctx.quadraticCurveTo(90, 70, 180, 110);
-      ctx.quadraticCurveTo(270, 140, 360, 90);
-      ctx.lineTo(360, 160);
-      ctx.lineTo(0, 160);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 150, g.W, g.H - 150);
+      var t = g.time, C = A.C;
+      ctx.save();
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * 8 * shake / 0.25, 0);
 
-      // Drifting snow
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
-      flakes.forEach(function (f) {
-        var fy = (f.y + t * 20 * f.s) % g.H;
-        ctx.beginPath();
-        ctx.arc((f.x + Math.sin(t + f.y) * 6) % g.W, fy, f.s * 1.4, 0, Math.PI * 2);
-        ctx.fill();
+      // Autumn afternoon in the Yale-Myers Forest
+      A.sky(ctx, g, 0, 240);
+      A.hills(ctx, g, 230, 70, "#9db07a", 2);
+      A.pine(ctx, 30, 236, 0.8); A.pine(ctx, 335, 232, 0.9);
+      A.ground(ctx, g, 226, C.grass);
+
+      // Three sugar maples, each with a spout
+      SPOUTS.forEach(function (x, i) {
+        A.facetRect(ctx, x - 12, 96, 24, SPOUT_Y - 90, C.trunk, 0.5);
+        A.maple(ctx, x, 128, 0.9, i * 2);
+        A.facetRect(ctx, x - 4, SPOUT_Y - 12, 8, 8, C.stoneDark);
+        A.poly(ctx, [[x - 9, SPOUT_Y - 30], [x + 9, SPOUT_Y - 30], [x + 7, SPOUT_Y - 16], [x - 7, SPOUT_Y - 16]], "#9aa3a8");
       });
+      A.fallingLeaves(ctx, g, t, 5, 0.45);       // kept faint so they never look like sap
 
-      ctx.fillStyle = "#2f5d3a";
-      ctx.font = "700 16px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Yale-Myers Forest sugarbush", g.W / 2, 32);
-
-      trees.forEach(function (tree, i) {
-        // Trunk and bare branches
-        ctx.fillStyle = "#6e5a4b";
-        ctx.fillRect(tree.x - 11, tree.y - 110, 22, 160);
-        ctx.strokeStyle = "#6e5a4b";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(tree.x, tree.y - 70); ctx.lineTo(tree.x - 34, tree.y - 112);
-        ctx.moveTo(tree.x, tree.y - 85); ctx.lineTo(tree.x + 30, tree.y - 125);
-        ctx.moveTo(tree.x, tree.y - 100); ctx.lineTo(tree.x - 12, tree.y - 130);
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(tree.x - 13, tree.y + 46, 26, 10);
-
-        // Spout and drip
-        ctx.fillStyle = "#9aa3a8";
-        ctx.fillRect(tree.x - 3, tree.y + 22, 6, 14);
-        if (tree.wait <= 0) {
-          var dripY = tree.y + 36 + ((t * 60 + i * 13) % 14);
-          ctx.fillStyle = "#c9892b";
-          ctx.beginPath();
-          ctx.arc(tree.x, dripY, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Bucket with sap level
-        var r = bucketRect(tree);
-        var danger = tree.fill > 0.9 && Math.floor(t * 8) % 2 === 0;
-        ctx.fillStyle = danger ? "#d9534f" : "#aab4ba";
-        MiniGame.roundRect(ctx, r.x, r.y, r.w, r.h, 4);
-        ctx.fill();
-        ctx.fillStyle = "#e3e8ea";
-        ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
-        var level = (r.h - 8) * Math.min(1, tree.fill);
-        ctx.fillStyle = tree.fill >= 0.85 ? "#b5651d" : "#d39b3c";
-        ctx.fillRect(r.x + 4, r.y + 4 + (r.h - 8) - level, r.w - 8, level);
-        ctx.fillStyle = "#6c757d";
-        ctx.fillRect(r.x - 2, r.y - 4, r.w + 4, 5);       // lid
-        ctx.fillStyle = "#4b5563";
-        ctx.font = "700 12px sans-serif";
-        ctx.fillText(String(i + 1), tree.x, r.y + r.h + 16);
-
-        if (tree.spill > 0) {                            // spilled sap on the snow
-          ctx.globalAlpha = tree.spill;
-          ctx.fillStyle = "#d39b3c";
-          ctx.beginPath();
-          ctx.ellipse(tree.x, r.y + r.h + 4, 34, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 1;
+      // Drops
+      drops.forEach(function (d) {
+        if (d.kind === "acorn") {
+          A.poly(ctx, [[d.x - 7, d.y - 4], [d.x + 7, d.y - 4], [d.x + 5, d.y + 6], [d.x, d.y + 10], [d.x - 5, d.y + 6]], "#b07a3e");
+          A.poly(ctx, [[d.x, d.y - 4], [d.x + 7, d.y - 4], [d.x + 5, d.y + 6], [d.x, d.y + 10]], "#8a5a2b");
+          A.poly(ctx, [[d.x - 9, d.y - 4], [d.x - 6, d.y - 11], [d.x + 6, d.y - 11], [d.x + 9, d.y - 4]], "#5e3f28");
+        } else if (d.kind === "cone") {
+          for (var k = 0; k < 4; k++) {
+            var cy = d.y - 10 + k * 6, w = 8 - Math.abs(k - 1.5) * 2;
+            A.poly(ctx, [[d.x - w, cy], [d.x, cy - 5], [d.x + w, cy], [d.x, cy + 5]], k % 2 ? "#7a4e2a" : "#5e3f28");
+          }
+        } else {
+          var gold = d.kind === "gold", col = gold ? C.gold : "#c9892b";
+          A.poly(ctx, [[d.x, d.y - 12], [d.x + 7, d.y], [d.x, d.y + 6], [d.x - 7, d.y]], col);
+          A.poly(ctx, [[d.x, d.y - 12], [d.x + 7, d.y], [d.x, d.y + 6]], A.shade(col, -0.18));
+          if (gold) {
+            var tw = 13 + Math.sin(t * 10) * 2;
+            ctx.fillStyle = C.white;
+            ctx.fillRect(d.x - tw, d.y - 4, 4, 2); ctx.fillRect(d.x + tw - 4, d.y - 4, 4, 2);
+            ctx.fillRect(d.x - 1, d.y - 4 - tw, 2, 4);
+          }
         }
       });
 
-      pops.forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.8, p.color); });
+      // The bulldog, holding the bucket overhead
+      var bx = bucket.x - BUCKET_W / 2;
+      A.bulldog(ctx, bucket.x, 530, { scale: 0.8, arms: "up", bob: shake > 0 ? 3 : 0 });
+      A.poly(ctx, [[bx, BUCKET_Y], [bx + BUCKET_W, BUCKET_Y], [bx + BUCKET_W - 6, BUCKET_Y + BUCKET_H], [bx + 6, BUCKET_Y + BUCKET_H]], "#aab4ba");
+      A.poly(ctx, [[bucket.x + 4, BUCKET_Y], [bx + BUCKET_W, BUCKET_Y], [bx + BUCKET_W - 6, BUCKET_Y + BUCKET_H], [bucket.x + 4, BUCKET_Y + BUCKET_H]], "#8f9aa1");
+      var level = (BUCKET_H - 10) * ((caught % BATCH) / BATCH);
+      ctx.fillStyle = "#b5651d";
+      ctx.fillRect(bx + 8, BUCKET_Y + BUCKET_H - 4 - level, BUCKET_W - 16, level);
+      ctx.fillStyle = C.navy;
+      ctx.fillRect(bx - 3, BUCKET_Y - 3, BUCKET_W + 6, 5);
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(bx - 3, BUCKET_Y + 14, BUCKET_W + 6, 3);
+      ctx.restore();
+
+      A.banner(ctx, g, "Sugarbush");
+      A.hearts(ctx, g.W - 54, 14, lives, MAX_LIVES);
+      if (multiplier() > 1) A.tag(ctx, g.W - 50, 246, "COMBO ×" + multiplier());
+
+      pops.forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.9, p.color); });
     }
   });
 })();

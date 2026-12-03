@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  var SECONDS = 45;
+  var SECONDS = 60;
   var RAIL_Y = 402, ITEM_Y = 448, ITEM_R = 28;
   var SPOT_X = 180, SPOT_HALF = 36;            // the spotlight "grab window" for Space
   var WRONG_POINTS = -3, WRONG_SECONDS = 1.5;
@@ -29,6 +29,7 @@
   var JUNK = ["🧢", "👟", "🍌", "🦆", "🧀", "🎈", "🪣", "🧸", "🥄", "🧦", "🍕", "🪥"];
   var ALL_PIECES = CAST.reduce(function (all, c) { return all.concat(c.pieces); }, []).concat(JUNK);
 
+  var A = window.Art;
   var order, castIndex, completed, card, rack, flyers, pops;
   var spawnTimer, sinceNeeded, entrance, shake;
 
@@ -109,17 +110,17 @@
       g.add(PIECE_POINTS);
       var to = slotPosition(idx, card.needed.length);
       flyers.push({ emoji: item.emoji, fx: item.x, fy: ITEM_Y, tx: to.x, ty: to.y, t: 0 });
-      pops.push({ text: "+" + PIECE_POINTS, x: item.x, y: ITEM_Y - 36, life: 0.7, color: "#1f7a3a" });
+      pops.push({ text: "+" + PIECE_POINTS, x: item.x, y: ITEM_Y - 36, life: 0.7, color: A.C.great });
       updateStatus(g);
       if (card.got.every(Boolean)) finishOutfit(g);
     } else if (idx >= 0) {
       g.add(-1);
-      pops.push({ text: "Already wearing it −1", x: SPOT_X, y: ITEM_Y - 40, life: 0.9, color: "#9a5b00" });
+      pops.push({ text: "Already wearing it −1", x: SPOT_X, y: ITEM_Y - 40, life: 0.9, color: A.C.bad });
     } else {
       g.add(WRONG_POINTS);
       g.time += WRONG_SECONDS;                 // the engine's clock: wrong pieces cost time
       shake = 0.35;
-      pops.push({ text: "Wrong piece! −3, −1.5s", x: SPOT_X, y: ITEM_Y - 40, life: 1, color: "#b3261e" });
+      pops.push({ text: "Wrong piece! −3, −1.5s", x: SPOT_X, y: ITEM_Y - 40, life: 1, color: A.C.bad });
     }
   }
 
@@ -127,7 +128,7 @@
     var seconds = g.time - card.startedAt;
     var bonus = 5 + Math.max(0, Math.ceil(6 - seconds));   // 5 to 11 points
     g.add(bonus);
-    pops.push({ text: "Places! +" + bonus, x: SPOT_X, y: 300, life: 1.1, color: "#ffd46b", big: true });
+    pops.push({ text: "Places! +" + bonus, x: SPOT_X, y: 300, life: 1.1, color: A.C.bonus, big: true });
     completed += 1;
     entrance = ENTRANCE_SECONDS;
     nextCard(g);
@@ -199,47 +200,47 @@
       var t = g.time;
       var jolt = shake > 0 ? Math.sin(t * 90) * 5 * (shake / 0.35) : 0;
 
-      // Backstage wall and floor
-      ctx.fillStyle = "#2a1d2e";
+      // Backstage: brick wall, plank floor, faceted red curtains (art kit)
+      var C = A.C;
+      ctx.fillStyle = "#3b2a2a";
       ctx.fillRect(0, 0, g.W, g.H);
-      ctx.fillStyle = "#3a2a3f";
-      for (var bx = 0; bx < g.W; bx += 40) ctx.fillRect(bx, 0, 2, 380);
-      ctx.fillStyle = "#6b4a2f";
-      ctx.fillRect(0, 380, g.W, g.H - 380);
-      ctx.fillStyle = "#5b3e27";
-      for (var fy = 392; fy < g.H; fy += 22) ctx.fillRect(0, fy, g.W, 2);
-
-      // Curtains and valance
-      ctx.fillStyle = "#8c1427";
-      ctx.fillRect(0, 0, 22, 380);
-      ctx.fillRect(g.W - 22, 0, 22, 380);
-      ctx.fillStyle = "#a51c32";
-      for (var vx = 0; vx < g.W; vx += 30) {
-        ctx.beginPath();
-        ctx.arc(vx + 15, 30, 15, 0, Math.PI);
-        ctx.fill();
+      for (var by = 30, row = 0; by < 380; by += 18, row++) {
+        for (var bx = (row % 2) * -16; bx < g.W; bx += 32) {
+          ctx.fillStyle = (row + Math.floor(bx / 32)) % 3 ? "#4a3434" : "#553c3a";
+          ctx.fillRect(bx, by, 30, 16);
+        }
       }
-      ctx.fillRect(0, 0, g.W, 30);
-      ctx.fillStyle = "#ffd46b";
-      ctx.font = "700 14px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("UNIVERSITY THEATRE · BACKSTAGE", g.W / 2, 20);
+      A.facetRect(ctx, 0, 380, g.W, g.H - 380, C.wood, 0.5);
+      ctx.fillStyle = C.woodDark;
+      for (var fy = 392; fy < g.H; fy += 22) ctx.fillRect(0, fy, g.W, 2);
+      [[0, 1], [g.W, -1]].forEach(function (side) {
+        for (var k = 0; k < 3; k++) {
+          var x0 = side[0] + side[1] * k * 9;
+          A.poly(ctx, [[x0, 30], [x0 + side[1] * 12, 30], [x0 + side[1] * 8, 380], [x0, 380]], k % 2 ? "#8e1b26" : "#a3172b");
+        }
+      });
+      for (var vx = 0; vx < g.W; vx += 30) {
+        A.poly(ctx, [[vx, 30], [vx + 30, 30], [vx + 15, 46]], vx % 60 ? "#a3172b" : "#8e1b26");
+      }
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(0, 30, g.W, 3);
 
       // Character card
       ctx.save();
       ctx.translate(jolt, 0);
-      ctx.fillStyle = "#fff7e3";
-      MiniGame.roundRect(ctx, 30, 56, 300, 140, 12);
+      ctx.fillStyle = C.navy;
+      MiniGame.roundRect(ctx, 26, 52, 308, 148, 12);
       ctx.fill();
-      ctx.strokeStyle = "#c9a227";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = "#8c1427";
-      ctx.font = "700 12px sans-serif";
+      ctx.fillStyle = C.cream;
+      MiniGame.roundRect(ctx, 31, 57, 298, 138, 9);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8e1b26";
+      ctx.font = "700 12px " + A.BODY;
       ctx.fillText("YOUR NEXT ENTRANCE", SPOT_X, 80);
-      ctx.fillStyle = "#2a1d2e";
-      ctx.font = "700 26px Georgia, serif";
-      ctx.fillText(card.name, SPOT_X, 112);
+      ctx.fillStyle = C.navy;
+      ctx.font = "24px " + A.VARSITY;
+      ctx.fillText(card.name.toUpperCase(), SPOT_X, 112);
 
       card.needed.forEach(function (emoji, i) {
         var s = slotPosition(i, card.needed.length);
@@ -285,24 +286,17 @@
         ctx.fillText("SPEED BONUS", SPOT_X, 234);
       }
 
-      // Dressing mirror with the actor
-      ctx.fillStyle = "#c9a227";
+      // Dressing mirror with the actor: the player's bulldog
+      ctx.fillStyle = C.gold;
       MiniGame.roundRect(ctx, 110, 246, 140, 130, 60);
       ctx.fill();
-      ctx.fillStyle = "#e9eef5";
+      ctx.fillStyle = "#dbe9ff";
       MiniGame.roundRect(ctx, 118, 254, 124, 122, 54);
       ctx.fill();
-      ctx.fillStyle = "#3a2a3f";
-      ctx.beginPath();
-      ctx.arc(SPOT_X, 290, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(SPOT_X - 14, 308);
-      ctx.lineTo(SPOT_X + 14, 308);
-      ctx.lineTo(SPOT_X + 26, 376);
-      ctx.lineTo(SPOT_X - 26, 376);
-      ctx.closePath();
-      ctx.fill();
+      A.poly(ctx, [[180, 254], [242, 254], [242, 376], [200, 376]], "rgba(255,255,255,0.25)");
+      var have = card.got.filter(Boolean).length;
+      A.bulldog(ctx, SPOT_X, 376, { scale: 1.15, outfit: have ? "#8e1b26" : C.navy,
+        arms: entrance > 0 ? "up" : have ? "out" : "down" });
       if (entrance > 0) {                        // "Places!" spotlight on the actor
         ctx.globalAlpha = entrance / ENTRANCE_SECONDS * 0.6;
         ctx.fillStyle = "#fff3b0";
@@ -376,15 +370,16 @@
         ctx.globalAlpha = 1;
       }
 
-      ctx.fillStyle = "#f3e6d2";
-      ctx.font = "700 13px sans-serif";
+      ctx.fillStyle = C.cream;
+      ctx.font = "700 13px " + A.BODY;
       ctx.textAlign = "center";
       ctx.fillText("Tap a piece, or press Space when it's in the light", g.W / 2, g.H - 14);
+      A.banner(ctx, g, "Quick Change", "University Theatre");
 
       pops.forEach(function (p) {
         if (p.big) {
           ctx.globalAlpha = Math.min(1, p.life);
-          ctx.fillStyle = "#2a1d2e";
+          ctx.fillStyle = A.C.yaleDeep;
           MiniGame.roundRect(ctx, p.x - 80, p.y - 26, 160, 38, 10);
           ctx.fill();
           ctx.globalAlpha = 1;
