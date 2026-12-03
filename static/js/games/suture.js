@@ -7,7 +7,8 @@
 (function () {
   "use strict";
 
-  var PAD = { x: 24, y: 86, w: 312, h: 400 };
+  var PAD = { x: 24, y: 112, w: 312, h: 372 };
+  var A = window.Art;
   var MAX_VITALS = 100;
 
   var incision, done, dragging, needle, pops, nextIn, vitals, streak, beat, flashRed;
@@ -16,7 +17,7 @@
   // round always ends: by the 25th incision no human hand can keep up.
   function hitR() { return Math.max(11, 18 - done * 0.7); }
   function perfectR() { return Math.max(4, 7 - done * 0.3); }
-  function drainRate() { return 4 + done * 1.6; }          // vitals per second
+  function drainRate() { return 6 + done * 2; }            // vitals per second
   function multiplier() { return Math.min(3, 1 + Math.floor(streak / 5)); }
 
   function hudStatus(g) {
@@ -59,9 +60,9 @@
     var points = (perfect ? 2 : 1) * multiplier();
     g.add(points);
     vitals = Math.min(MAX_VITALS, vitals + (perfect ? 9 : 5));
-    pops.push({ text: "+" + points, x: s.x, y: s.y - 16, life: 0.6, color: perfect ? "#1f6b3a" : "#00356b" });
+    pops.push({ text: "+" + points, x: s.x, y: s.y - 16, life: 0.6, color: perfect ? A.C.great : A.C.good });
     if (perfect && streak % 5 === 0 && multiplier() > 1) {
-      pops.push({ text: "Steady hands ×" + multiplier() + "!", x: 180, y: 140, life: 1, color: "#00356b" });
+      pops.push({ text: "Steady hands ×" + multiplier() + "!", x: 180, y: 140, life: 1, color: A.C.bonus });
     }
     incision.next += 1;
     if (incision.next === incision.stitches.length) {
@@ -69,7 +70,7 @@
       var bonus = 5 + done;
       g.add(bonus);
       vitals = Math.min(MAX_VITALS, vitals + 25);
-      pops.push({ text: "Incision closed! +" + bonus, x: 180, y: 120, life: 1.1, color: "#1f6b3a" });
+      pops.push({ text: "Incision closed! +" + bonus, x: 180, y: 120, life: 1.1, color: A.C.bonus });
       nextIn = 0.8;
     }
     hudStatus(g);
@@ -80,7 +81,7 @@
     streak = 0;
     vitals -= 10;
     flashRed = 0.3;
-    pops.push({ text: "Wrong spot! −10 vitals", x: s.x, y: s.y - 16, life: 0.8, color: "#b03a2e" });
+    pops.push({ text: "Wrong spot! −10 vitals", x: s.x, y: s.y - 16, life: 0.8, color: A.C.bad });
     hudStatus(g);
     if (vitals <= 0) { vitals = 0; g.end(); }
   }
@@ -167,28 +168,31 @@
     },
 
     draw: function (g, ctx) {
-      // Steel tray and green drape
-      ctx.fillStyle = "#cfd8dc";
+      // Simulation Center: tiled wall, a window onto the autumn campus, a
+      // teal drape, and the practice pad, all flat-shaded like the board.
+      var C = A.C;
+      ctx.fillStyle = C.white;
       ctx.fillRect(0, 0, g.W, g.H);
-      ctx.fillStyle = "#2e7d6b";
-      ctx.fillRect(10, 52, g.W - 20, g.H - 70);
+      for (var ty = 30; ty < g.H; ty += 30) {
+        for (var tx = 0; tx < g.W; tx += 30) {
+          ctx.fillStyle = (tx + ty) % 60 ? C.white : A.shade(C.white, -0.04);
+          ctx.fillRect(tx, ty, 29, 29);
+        }
+      }
+      ctx.fillStyle = C.teal;
+      ctx.fillRect(10, 104, g.W - 20, g.H - 104);
+      A.poly(ctx, [[g.W / 2, 104], [g.W - 10, 104], [g.W - 10, g.H], [g.W / 2 + 30, g.H]], A.shade(C.teal, -0.12));
       drawMonitor(g, ctx);
 
-      // Practice pad
-      ctx.fillStyle = "#f2c4ae";
-      MiniGame.roundRect(ctx, PAD.x, PAD.y, PAD.w, PAD.h, 14);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(160,90,70,0.12)";
-      ctx.lineWidth = 1;
-      for (var ly = PAD.y + 20; ly < PAD.y + PAD.h; ly += 18) {
-        ctx.beginPath();
-        ctx.moveTo(PAD.x + 10, ly);
-        ctx.quadraticCurveTo(180, ly + 6, PAD.x + PAD.w - 10, ly);
-        ctx.stroke();
-      }
+      var padTone = "#f2c4ae";
+      A.poly(ctx, [[PAD.x, PAD.y], [PAD.x + PAD.w, PAD.y], [PAD.x + PAD.w, PAD.y + PAD.h], [PAD.x, PAD.y + PAD.h]], padTone);
+      A.poly(ctx, [[PAD.x + PAD.w * 0.62, PAD.y], [PAD.x + PAD.w, PAD.y], [PAD.x + PAD.w, PAD.y + PAD.h], [PAD.x + PAD.w * 0.48, PAD.y + PAD.h]], A.shade(padTone, -0.06));
       ctx.fillStyle = "rgba(120,60,40,0.35)";
-      ctx.font = "10px sans-serif";
+      ctx.font = "700 10px " + A.BODY;
+      ctx.textAlign = "center";
       ctx.fillText("SUTURE PRACTICE PAD", g.W / 2, PAD.y + PAD.h - 10);
+      A.bulldog(ctx, 44, g.H + 4, { scale: 0.62, outfit: C.teal, trim: C.white, hat: "scrubs",
+        arms: nextIn > 0 ? "up" : "down", bob: nextIn > 0 ? -Math.abs(Math.sin(nextIn * 12)) * 4 : 0 });
 
       if (incision && nextIn <= 0) {
         // The cut
@@ -254,9 +258,11 @@
   // Heart monitor across the top: an ECG trace and a vitals bar that turns
   // amber, then red, as the patient fades.
   function drawMonitor(g, ctx) {
-    ctx.fillStyle = "#0d1b2a";
-    MiniGame.roundRect(ctx, 10, 6, g.W - 20, 70, 8);
-    ctx.fill();
+    A.banner(ctx, g, "Suture Lab", "Yale Simulation Center");
+    ctx.save();
+    ctx.translate(0, 30);
+    ctx.fillStyle = A.C.yaleDeep;
+    ctx.fillRect(10, 4, g.W - 20, 70);
     var frac = vitals / MAX_VITALS;
     var color = frac > 0.5 ? "#3ddc84" : frac > 0.25 ? "#f4b942" : "#ff5a4f";
 
@@ -299,5 +305,6 @@
       ctx.textAlign = "left";
       ctx.fillText("Combo ×" + multiplier(), 228, 34);
     }
+    ctx.restore();
   }
 })();

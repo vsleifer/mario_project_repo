@@ -5,30 +5,32 @@
 (function () {
   "use strict";
 
-  var SECONDS = 40;
+  var SECONDS = 60;
   var BPM = 120, BEAT = 60 / BPM;
   var LEAD_IN = 2;                 // seconds before the first note reaches the line
   var SPEED = 300;                 // px per second
   var TARGET_Y = 450;
   var PERFECT = 0.06, GOOD = 0.14; // hit windows, in seconds
   var LANES = [
-    { code: "ArrowLeft", angle: Math.PI, color: "#e85d75" },
-    { code: "ArrowDown", angle: Math.PI / 2, color: "#3fb8af" },
-    { code: "ArrowUp", angle: -Math.PI / 2, color: "#f2c14e" },
-    { code: "ArrowRight", angle: 0, color: "#7b6ef6" }
+    { code: "ArrowLeft", angle: Math.PI, color: "#c9412b" },
+    { code: "ArrowDown", angle: Math.PI / 2, color: "#2a9d8f" },
+    { code: "ArrowUp", angle: -Math.PI / 2, color: "#ffb81c" },
+    { code: "ArrowRight", angle: 0, color: "#3f7fbf" }
   ];
   var LANE_W = 66, LANES_X = (360 - LANE_W * 4) / 2;
 
+  var A = window.Art;
+  var CROWD = ["#c0392b", "#2a9d8f", "#e87b1e", "#3d6b4a", "#22336b", "#8e3f2e", "#e8b730"];
   var notes, combo, pops, laneFlash, nextBeat, audio;
 
   // A fresh, playable chart each round: notes on beats and some half-beats,
-  // never two notes at the same time, at most 80 in a 40-second round.
+  // never two notes at the same time, at most 120 in a 60-second round.
   function makeChart() {
     var chart = [], lastLane = -1;
     for (var t = LEAD_IN; t < SECONDS - 0.5; t += BEAT / 2) {
       var onBeat = Math.abs((t - LEAD_IN) / BEAT - Math.round((t - LEAD_IN) / BEAT)) < 0.01;
       var density = 0.55 + 0.35 * (t / SECONDS);
-      if (Math.random() < (onBeat ? density : density * 0.35) && chart.length < 80) {
+      if (Math.random() < (onBeat ? density : density * 0.35) && chart.length < 120) {
         var lane;
         do { lane = Math.floor(Math.random() * 4); } while (lane === lastLane && Math.random() < 0.6);
         lastLane = lane;
@@ -130,7 +132,16 @@
     ctx.lineTo(0, size * 0.45);
     ctx.lineTo(0, size);
     ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+      // Flat-shaded like the board: the lower half of the arrow is darker.
+      ctx.beginPath();
+      ctx.moveTo(size, 0); ctx.lineTo(0, size); ctx.lineTo(0, size * 0.45);
+      ctx.lineTo(-size, size * 0.45); ctx.lineTo(-size, 0); ctx.closePath();
+      ctx.fillStyle = A.shade(fill, -0.18);
+      ctx.fill();
+    }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; ctx.stroke(); }
     ctx.restore();
   }
@@ -193,74 +204,66 @@
     },
 
     draw: function (g, ctx) {
-      // Night sky and stage
-      var sky = ctx.createLinearGradient(0, 0, 0, g.H);
-      sky.addColorStop(0, "#1b1035");
-      sky.addColorStop(1, "#3d1d4f");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, g.W, g.H);
+      var C = A.C;
+      // Autumn dusk over the Evans Hall courtyard
+      A.sky(ctx, g, 0, 300, C.yaleDeep, "#e8874a");
+      A.hills(ctx, g, 290, 60, "#4a3f5c", 4);
+      // Evans Hall's glass front behind the stage
+      A.facetRect(ctx, 40, 150, 280, 140, "#3a4a6b", 0.5);
+      for (var wx = 52; wx < 316; wx += 32) {
+        for (var wy = 162; wy < 280; wy += 30) {
+          ctx.fillStyle = (wx + wy) % 3 ? "#ffcf6b" : "#8fb3d9";
+          ctx.globalAlpha = 0.55;
+          ctx.fillRect(wx, wy, 24, 20);
+        }
+      }
+      ctx.globalAlpha = 1;
+      A.maple(ctx, 22, 300, 0.8, 0); A.maple(ctx, 340, 300, 0.85, 2);
 
       // Sweeping stage lights
       var sweep = Math.sin(g.time * 1.5) * 0.5;
-      [[60, "#e85d75"], [300, "#3fb8af"]].forEach(function (light, i) {
+      [[60, C.gold], [300, C.teal]].forEach(function (light, i) {
         ctx.save();
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = light[1];
-        ctx.translate(light[0], 0);
+        ctx.globalAlpha = 0.16;
+        ctx.translate(light[0], 30);
         ctx.rotate((i ? -1 : 1) * (0.25 + sweep * 0.4));
-        ctx.beginPath();
-        ctx.moveTo(-8, 0);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(90, 520);
-        ctx.lineTo(-90, 520);
-        ctx.fill();
+        A.poly(ctx, [[-8, 0], [8, 0], [90, 520], [-90, 520]], light[1]);
         ctx.restore();
       });
 
-      // Banner
-      ctx.fillStyle = "#f2c14e";
-      ctx.font = "700 30px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("SOMCHELLA", g.W / 2, 44);
-      ctx.fillStyle = "rgba(255,255,255,0.7)";
-      ctx.font = "12px sans-serif";
-      ctx.fillText("EVANS HALL MAIN STAGE", g.W / 2, 62);
-
-      // Lanes
+      // Stage floor and lanes
+      A.facetRect(ctx, 0, 300, g.W, g.H - 300, C.woodDark, 0.5);
       for (var i = 0; i < 4; i++) {
         var lx = LANES_X + i * LANE_W;
-        ctx.fillStyle = "rgba(255,255,255," + (0.04 + laneFlash[i] * 0.15) + ")";
-        ctx.fillRect(lx + 3, 80, LANE_W - 6, g.H - 80);
+        ctx.fillStyle = "rgba(0,31,64," + (0.45 - laneFlash[i] * 0.25) + ")";
+        ctx.fillRect(lx + 3, 34, LANE_W - 6, g.H - 34);
         drawArrow(ctx, lx + LANE_W / 2, TARGET_Y, LANES[i].angle, 22, null,
-          laneFlash[i] > 0 ? "#ffffff" : "rgba(255,255,255,0.45)");
+          laneFlash[i] > 0 ? C.white : "rgba(255,255,255,0.5)");
       }
-      ctx.fillStyle = "rgba(255,255,255,0.25)";
-      ctx.fillRect(LANES_X, TARGET_Y - 1, LANE_W * 4, 2);
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(LANES_X, TARGET_Y - 1, LANE_W * 4, 3);
 
       // Notes
       if (notes) {
         notes.forEach(function (n) {
           if (n.done && !n.missed) return;
           var y = noteY(n, g);
-          if (y < 60 || y > g.H + 30) return;
+          if (y < 40 || y > g.H + 30) return;
           ctx.globalAlpha = n.missed ? 0.25 : 1;
-          drawArrow(ctx, LANES_X + n.lane * LANE_W + LANE_W / 2, y, LANES[n.lane].angle, 20, LANES[n.lane].color, "#ffffff");
+          drawArrow(ctx, LANES_X + n.lane * LANE_W + LANE_W / 2, y, LANES[n.lane].angle, 20, LANES[n.lane].color, null);
           ctx.globalAlpha = 1;
         });
       }
 
-      // Crowd silhouettes
-      ctx.fillStyle = "#120a24";
-      for (var c = 0; c < 12; c++) {
-        var bob = g.state === "playing" ? Math.abs(Math.sin(g.time * Math.PI * 2 / BEAT / 2 + c)) * 6 : 0;
-        var cx = c * 32 + 10;
-        ctx.beginPath();
-        ctx.arc(cx, g.H - 34 - bob, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillRect(cx - 14, g.H - 24 - bob, 28, 30);
+      // The crowd: classmates bouncing to the beat
+      for (var c = 0; c < 9; c++) {
+        var bob = g.state === "playing" ? -Math.abs(Math.sin(g.time * Math.PI / BEAT + c)) * 6 : 0;
+        A.bulldog(ctx, 20 + c * 40, g.H + 8, { scale: 0.55, outfit: CROWD[c % CROWD.length],
+          arms: combo >= 10 && c % 2 === 0 ? "up" : "down", bob: bob });
       }
 
-      (pops || []).forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.6, "#ffffff"); });
+      A.banner(ctx, g, "SOMchella", "Evans Hall main stage");
+      (pops || []).forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.6, C.white); });
     }
   });
 })();

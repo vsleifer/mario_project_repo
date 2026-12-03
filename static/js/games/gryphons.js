@@ -1,248 +1,293 @@
-// Last Call at Gryphon's: the Gryphon's Pub minigame, in two rounds.
-// Round 1 (0-20 s): hold to pour, release at the line. Round 2 (20-45 s):
-// cups slide down three bar lanes; move to the right lane to catch each one.
+// Last Call at Gryphon's: the Gryphon's Pub minigame, a 60-second rush behind
+// the bar. Classmates step up to three spots and order a pint, a cider or a
+// soda. Hold the matching tap to pour, and let go when the glass reaches the
+// order's line; the drink goes to whoever ordered it and is closest to giving
+// up. A careful pour and a quick serve earn bigger tips, serving in a row
+// builds a tip multiplier, and anyone left waiting too long walks out.
 (function () {
   "use strict";
 
-  var SECONDS = 45, POUR_UNTIL = 20;
-  var GLASS = { x: 125, y: 170, w: 110, h: 230 };
-  var LANE_X = [80, 180, 280], CATCH_Y = 452;
+  var A = window.Art;
+  var SECONDS = 60;
+  var SPOTS = [70, 180, 290];
+  var COUNTER_Y = 300;
+  var DRINKS = [
+    { key: "pint", label: "PINT", color: "#d99a2b", head: "#fff6e0", handle: "#22336b" },
+    { key: "cider", label: "CIDER", color: "#a9c23f", head: null, handle: "#3d6b4a" },
+    { key: "soda", label: "SODA", color: "#5a2a1a", head: "#c98a6a", handle: "#c0392b" }
+  ];
+  var TAPS = [{ x: 70 }, { x: 180 }, { x: 290 }];
+  var TAP_Y = 470, TAP_W = 92, TAP_H = 54;
+  var GLASS = { x: 150, y: 352, w: 60, h: 84 };
+  var POUR_RATE = 0.85;                 // glass fills in about 1.2 s
+  var OUTFITS = ["#c0392b", "#2a9d8f", "#e87b1e", "#3d6b4a", "#8e3f2e", "#6b4fa0", "#b8322a"];
 
-  var round, pour, cups, player, spawnIn, pops;
+  var spots, pour, spawnIn, served, combo, pops, walked;
 
-  function newGlass() {
-    return { fill: 0, line: 0.65 + Math.random() * 0.25, pouring: false, cooldown: 0.4, overflow: 0 };
+  // The rush builds: by the last 20 seconds someone new arrives about every
+  // second and waits under five, so slow service loses customers.
+  function patienceFor(t) { return Math.max(4.5, 8 - t * 0.07); }      // seconds a customer waits
+  function arrivalGap(t) { return Math.max(0.9, 2.6 - t * 0.035); }    // seconds between arrivals
+
+  function multiplier() { return Math.min(3, 1 + Math.floor(combo / 4)); }
+
+  function hudStatus(g) {
+    g.status("Served " + served + (multiplier() > 1 ? "  tips ×" + multiplier() : ""));
+  }
+
+  function arrive(g) {
+    var free = [];
+    spots.forEach(function (s, i) { if (!s) free.push(i); });
+    if (!free.length) return false;
+    var i = free[Math.floor(Math.random() * free.length)];
+    var patience = patienceFor(g.time);
+    spots[i] = {
+      drink: Math.floor(Math.random() * DRINKS.length),
+      line: 0.62 + Math.random() * 0.28,
+      patience: patience, left: patience,
+      outfit: OUTFITS[Math.floor(Math.random() * OUTFITS.length)],
+      enter: 0.3, happy: 0
+    };
+    return true;
+  }
+
+  function startPour(g, d) {
+    if (pour.active || pour.cooldown > 0) return;
+    pour = { active: true, drink: d, fill: 0, cooldown: 0, line: lineFor(d) };
+  }
+
+  // The fill line shown on the glass is the order of whoever would get it.
+  function lineFor(d) {
+    var who = target(d);
+    return who ? who.line : 0.75;
+  }
+
+  function target(d) {
+    var best = null;
+    spots.forEach(function (s) {
+      if (s && !s.happy && s.drink === d && (!best || s.left < best.left)) best = s;
+    });
+    return best;
   }
 
   function release(g) {
-    var p = pour;
-    if (!p.pouring) return;
-    p.pouring = false;
-    if (p.fill < 0.05) return;                     // an accidental tap
-    var miss = Math.abs(p.fill - p.line);
-    var points = miss <= 0.03 ? 5 : miss <= 0.07 ? 3 : miss <= 0.15 ? 1 : 0;
-    var label = points === 5 ? "Perfect pint! +5" : points ? "+" + points : (p.fill < p.line ? "Short pour" : "Too much head");
+    if (!pour.active) return;
+    var d = pour.drink, fill = pour.fill;
+    pour.active = false;
+    pour.cooldown = 0.35;
+    if (fill < 0.08) { pour.fill = 0; return; }       // an accidental tap
+    var who = target(d);
+    if (!who) {
+      combo = 0;
+      g.add(-2);
+      pops.push({ text: "Nobody ordered a " + DRINKS[d].label.toLowerCase() + "! −2", x: 180, y: 250, life: 1, color: A.C.bad });
+      hudStatus(g);
+      return;
+    }
+    var miss = Math.abs(fill - who.line);
+    var quality = miss <= 0.04 ? 5 : miss <= 0.1 ? 3 : miss <= 0.18 ? 1 : 0;
+    if (!quality) {
+      combo = 0;
+      pops.push({ text: fill < who.line ? "Short pour, sent back" : "Overflowing, sent back", x: 180, y: 250, life: 1, color: A.C.bad });
+      hudStatus(g);
+      return;
+    }
+    var speed = Math.round(3 * who.left / who.patience);
+    combo += 1;
+    served += 1;
+    var points = (quality + speed) * multiplier();
     g.add(points);
-    pops.push({ text: label, x: 180, y: 140, life: 0.9 });
-    pour = newGlass();
-    pour.cooldown = 0.6;
+    who.happy = 0.6;
+    var x = SPOTS[spots.indexOf(who)];
+    pops.push({ text: (quality === 5 ? "Perfect! " : "") + "+" + points, x: x, y: 150, life: 0.9, color: quality === 5 ? A.C.bonus : A.C.good });
+    if (combo % 4 === 0 && multiplier() > 1) pops.push({ text: "Tips ×" + multiplier() + "!", x: 180, y: 220, life: 1, color: A.C.bonus });
+    hudStatus(g);
   }
 
-  function startSlideRound(g) {
-    round = 2;
-    pour.pouring = false;
-    cups = [];
-    player = 1;
-    spawnIn = 0.6;
-    g.status("Round 2: catch!");
-    pops.push({ text: "Round 2: catch the cups!", x: 180, y: 240, life: 1.5 });
+  function tapAt(x, y) {
+    if (y < TAP_Y - TAP_H / 2 - 30 || y > TAP_Y + TAP_H / 2 + 20) return -1;
+    for (var i = 0; i < TAPS.length; i++) if (Math.abs(x - TAPS[i].x) <= TAP_W / 2 + 6) return i;
+    return -1;
   }
 
   MiniGame.create({
     seconds: SECONDS,
+    deanLines: { social: "Tips all around! That's how you run a bar.", low: "Rough shift. The regulars will forgive you." },
 
     reset: function (g) {
-      round = 1;
-      pour = newGlass();
-      cups = [];
-      player = 1;
+      spots = [null, null, null];
+      pour = { active: false, drink: 0, fill: 0, cooldown: 0, line: 0.75 };
+      spawnIn = 0.4;
+      served = 0;
+      combo = 0;
+      walked = 0;
       pops = [];
-      g.status("Round 1: pour");
+      arrive(g);
+      hudStatus(g);
     },
 
     update: function (g, dt) {
-      if (round === 1 && g.time >= POUR_UNTIL) startSlideRound(g);
+      spawnIn -= dt;
+      if (spawnIn <= 0) spawnIn = arrive(g) ? arrivalGap(g.time) : 0.3;
 
-      if (round === 1) {
-        var p = pour;
-        p.cooldown = Math.max(0, p.cooldown - dt);
-        p.overflow = Math.max(0, p.overflow - dt);
-        if (p.pouring && p.cooldown === 0) {
-          p.fill += (0.5 + g.time * 0.008) * dt;
-          if (p.fill >= 1.02) {
-            p.pouring = false;
-            pops.push({ text: "Overflow!", x: 180, y: 140, life: 0.9 });
-            pour = newGlass();
-            pour.cooldown = 0.8;
-            pour.overflow = 0.8;
-          }
+      spots.forEach(function (s, i) {
+        if (!s) return;
+        s.enter = Math.max(0, s.enter - dt);
+        if (s.happy) {
+          s.happy -= dt;
+          if (s.happy <= 0) spots[i] = null;
+          return;
         }
-      } else {
-        var progress = (g.time - POUR_UNTIL) / (SECONDS - POUR_UNTIL);
-        spawnIn -= dt;
-        if (spawnIn <= 0) {
-          cups.push({ lane: Math.floor(Math.random() * 3), y: 70, speed: 160 + progress * 110 + Math.random() * 30 });
-          spawnIn = 1.1 - progress * 0.45;
+        s.left -= dt;
+        if (s.left <= 0) {
+          spots[i] = null;
+          combo = 0;
+          walked += 1;
+          g.add(-3);
+          pops.push({ text: "Walked out! −3", x: SPOTS[i], y: 160, life: 1, color: A.C.bad });
+          hudStatus(g);
         }
-        cups.forEach(function (c) {
-          c.y += c.speed * dt;
-          if (!c.done && c.y >= CATCH_Y) {
-            c.done = true;
-            if (c.lane === player) {
-              c.caught = true;
-              g.add(1);
-              pops.push({ text: "+1", x: LANE_X[c.lane], y: CATCH_Y - 30, life: 0.5 });
-            } else {
-              pops.push({ text: "Smash!", x: LANE_X[c.lane], y: CATCH_Y + 30, life: 0.6 });
-            }
-          }
-        });
-        cups = cups.filter(function (c) { return !c.caught && c.y < g.H + 40; });
+      });
+
+      pour.cooldown = Math.max(0, pour.cooldown - dt);
+      if (pour.active) {
+        pour.fill += POUR_RATE * dt;
+        pour.line = lineFor(pour.drink);
+        if (pour.fill >= 1.12) release(g);        // way over: the glass overflows
+      } else if (pour.cooldown <= 0) {
+        pour.fill = 0;
       }
-      pops.forEach(function (q) { q.life -= dt; q.y -= 25 * dt; });
-      pops = pops.filter(function (q) { return q.life > 0; });
+
+      pops.forEach(function (p) { p.life -= dt; p.y -= 26 * dt; });
+      pops = pops.filter(function (p) { return p.life > 0; });
     },
 
-    pointer: function (g, type, x) {
-      if (round === 1) {
-        if (type === "down") pour.pouring = true;
-        if (type === "up") release(g);
-      } else if (type === "down") {
-        player = x < 130 ? 0 : x < 230 ? 1 : 2;
+    pointer: function (g, type, x, y) {
+      if (type === "down") {
+        var i = tapAt(x, y);
+        if (i >= 0) startPour(g, i);
+      } else if (type === "up") {
+        release(g);
       }
     },
 
     key: function (g, code, isDown) {
-      if (round === 1 && (code === "Space" || code === "Enter")) {
-        if (isDown) pour.pouring = true; else release(g);
-        return true;
-      }
-      if (round === 2 && isDown && (code === "ArrowLeft" || code === "ArrowRight")) {
-        player = Math.max(0, Math.min(2, player + (code === "ArrowLeft" ? -1 : 1)));
-        return true;
-      }
-      return code === "Space" || code === "ArrowLeft" || code === "ArrowRight";
+      var m = /^(Digit|Numpad)([1-3])$/.exec(code);
+      if (!m) return false;
+      if (isDown) startPour(g, Number(m[2]) - 1);
+      else if (pour.active && pour.drink === Number(m[2]) - 1) release(g);
+      return true;
     },
 
     draw: function (g, ctx) {
-      // Dark wood paneling and a Gothic window, as in the Hall of Graduate Studies
-      ctx.fillStyle = "#3b2416";
-      ctx.fillRect(0, 0, g.W, g.H);
-      ctx.fillStyle = "#4a2e1c";
-      for (var px = 0; px < g.W; px += 60) ctx.fillRect(px + 6, 0, 48, g.H);
-      ctx.fillStyle = "#24435c";
-      ctx.beginPath();
-      ctx.moveTo(150, 120);
-      ctx.lineTo(150, 50);
-      ctx.quadraticCurveTo(180, 10, 210, 50);
-      ctx.lineTo(210, 120);
-      ctx.fill();
-      ctx.strokeStyle = "#8a6a3f";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(180, 25); ctx.lineTo(180, 120);
-      ctx.moveTo(150, 80); ctx.lineTo(210, 80);
-      ctx.stroke();
+      var C = A.C;
 
-      ctx.fillStyle = "#e9c46a";
-      ctx.font = "700 18px Georgia, serif";
+      // Back wall: brick, a window onto the autumn quad, shelves of bottles
+      ctx.fillStyle = C.brickDark;
+      ctx.fillRect(0, 0, g.W, COUNTER_Y);
+      for (var by = 30, row = 0; by < COUNTER_Y; by += 16, row++) {
+        for (var bx = (row % 2) * -14; bx < g.W; bx += 28) {
+          ctx.fillStyle = (row + Math.floor(bx / 28)) % 4 ? C.brick : A.shade(C.brick, 0.08);
+          ctx.fillRect(bx, by, 26, 14);
+        }
+      }
+      ctx.fillStyle = C.woodDark;
+      ctx.fillRect(126, 44, 108, 84);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(132, 50, 96, 72); ctx.clip();
+      A.sky(ctx, g, 50, 122);
+      A.maple(ctx, 160, 124, 0.55, 1); A.maple(ctx, 205, 124, 0.5, 3);
+      ctx.restore();
+      ctx.fillStyle = C.woodDark;
+      ctx.fillRect(178, 50, 4, 72); ctx.fillRect(132, 84, 96, 4);
+      [64, 296].forEach(function (sx) {
+        ctx.fillStyle = C.wood;
+        ctx.fillRect(sx - 50, 104, 100, 6);
+        for (var k = 0; k < 5; k++) {
+          var col = ["#3d6b4a", "#8e3f2e", "#d99a2b", "#22336b", "#2a9d8f"][(k + sx) % 5];
+          A.facetRect(ctx, sx - 44 + k * 19, 76, 12, 28, col);
+          ctx.fillStyle = col;
+          ctx.fillRect(sx - 40 + k * 19, 66, 4, 10);
+        }
+      });
+      ctx.fillStyle = C.gold;
+      ctx.font = "15px " + A.VARSITY;
       ctx.textAlign = "center";
-      ctx.fillText("GRYPHON'S PUB", g.W / 2, 150);
+      ctx.fillText("GRYPHON'S", 180, 146);
 
-      if (round === 1 && pour) {
-        // Tap handle and stream
-        ctx.fillStyle = "#c9a227";
-        ctx.fillRect(170, 156, 20, 14);
-        if (pour.pouring && pour.cooldown === 0) {
-          ctx.fillStyle = "#d9952b";
-          ctx.fillRect(176, 170, 8, GLASS.y + GLASS.h - 170 - GLASS.h * Math.min(1, pour.fill));
-        }
-        // Glass (slightly tapered) with beer and foam
-        var gx = GLASS.x, gy = GLASS.y, gw = GLASS.w, gh = GLASS.h;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(gx, gy);
-        ctx.lineTo(gx + gw, gy);
-        ctx.lineTo(gx + gw - 12, gy + gh);
-        ctx.lineTo(gx + 12, gy + gh);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(255,255,255,0.12)";
+      // Customers behind the counter, with their orders
+      spots.forEach(function (s, i) {
+        if (!s) return;
+        var x = SPOTS[i], rise = s.enter * 60;
+        A.bulldog(ctx, x, COUNTER_Y + 12 + rise, { scale: 0.9, outfit: s.outfit, arms: s.happy ? "up" : "down",
+          bob: s.happy ? -Math.abs(Math.sin(s.happy * 14)) * 5 : 0 });
+        if (s.happy) return;
+        var d = DRINKS[s.drink], frac = s.left / s.patience;
+        var bubbleY = 172 + rise;
+        ctx.fillStyle = C.white;
+        MiniGame.roundRect(ctx, x - 40, bubbleY, 80, 40, 9);
         ctx.fill();
-        ctx.clip();
-        var level = gh * Math.min(1, pour.fill);
-        ctx.fillStyle = "#e0a030";
-        ctx.fillRect(gx, gy + gh - level, gw, level);
-        if (level > 8) {
-          ctx.fillStyle = "#fbf3dc";
-          ctx.fillRect(gx, gy + gh - level - 2, gw, Math.min(16, level * 0.2));
-        }
-        ctx.restore();
-        ctx.strokeStyle = "rgba(255,255,255,0.7)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(gx, gy);
-        ctx.lineTo(gx + 12, gy + gh);
-        ctx.lineTo(gx + gw - 12, gy + gh);
-        ctx.lineTo(gx + gw, gy);
-        ctx.stroke();
-        // Fill line
-        var lineY = gy + gh - gh * pour.line;
-        ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(gx - 18, lineY);
-        ctx.lineTo(gx + gw + 18, lineY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "12px sans-serif";
+        A.poly(ctx, [[x - 6, bubbleY + 40], [x + 6, bubbleY + 40], [x, bubbleY + 48]], C.white);
+        A.facetRect(ctx, x - 32, bubbleY + 8, 14, 22, d.color);
+        if (d.head) { ctx.fillStyle = d.head; ctx.fillRect(x - 32, bubbleY + 6, 14, 5); }
+        ctx.fillStyle = C.ink;
+        ctx.font = "700 13px " + A.BODY;
         ctx.textAlign = "left";
-        ctx.fillText("line", gx + gw + 20, lineY + 4);
-        if (pour.overflow > 0) {
-          ctx.globalAlpha = pour.overflow;
-          ctx.fillStyle = "#fbf3dc";
-          ctx.fillRect(gx - 10, gy + gh + 2, gw + 20, 10);
-          ctx.globalAlpha = 1;
-        }
-        // Bar top
-        ctx.fillStyle = "#6b3f22";
-        ctx.fillRect(0, GLASS.y + GLASS.h, g.W, 26);
-        ctx.fillStyle = "rgba(255,255,255,0.8)";
-        ctx.font = "14px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(g.state === "playing" ? "Hold to pour, let go at the line" : "", g.W / 2, 470);
-      } else if (cups) {
-        // Three bar lanes
-        LANE_X.forEach(function (lx, i) {
-          ctx.fillStyle = i === player ? "#7a4a28" : "#6b3f22";
-          ctx.fillRect(lx - 40, 165, 80, g.H - 165);
-          ctx.fillStyle = "rgba(255,255,255,0.08)";
-          ctx.fillRect(lx - 40, 165, 4, g.H - 165);
-        });
-        cups.forEach(function (c) {
-          var cx = LANE_X[c.lane];
-          ctx.fillStyle = "#e0a030";
-          MiniGame.roundRect(ctx, cx - 16, c.y - 22, 32, 40, 4);
-          ctx.fill();
-          ctx.fillStyle = "#fbf3dc";
-          ctx.fillRect(cx - 16, c.y - 24, 32, 8);
-          ctx.strokeStyle = "#f5deb3";
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(cx + 18, c.y - 2, 8, -Math.PI / 2, Math.PI / 2);
-          ctx.stroke();
-        });
-        // Bartender
-        var bx = LANE_X[player];
-        ctx.fillStyle = "#f1d3b3";
-        ctx.beginPath();
-        ctx.arc(bx, CATCH_Y + 22, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#00356b";
-        MiniGame.roundRect(ctx, bx - 22, CATCH_Y + 34, 44, 40, 6);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(bx - 12, CATCH_Y + 40, 24, 34);   // apron
-        ctx.strokeStyle = "#e9c46a";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(bx - 30, CATCH_Y + 8);
-        ctx.lineTo(bx + 30, CATCH_Y + 8);
-        ctx.stroke();
+        ctx.fillText(d.label, x - 14, bubbleY + 19);
+        A.meter(ctx, x - 14, bubbleY + 25, 46, 6, frac, frac > 0.5 ? C.green : frac > 0.25 ? C.gold : C.red, "#dcd6ca");
+      });
+
+      // The bar counter
+      A.facetRect(ctx, 0, COUNTER_Y, g.W, 20, C.wood, 0.6);
+      ctx.fillStyle = C.woodDark;
+      ctx.fillRect(0, COUNTER_Y + 20, g.W, g.H - COUNTER_Y - 20);
+      ctx.fillStyle = A.shade(C.woodDark, -0.15);
+      for (var px = 0; px < g.W; px += 60) ctx.fillRect(px, COUNTER_Y + 20, 3, g.H);
+
+      // The glass being poured, with the order's line
+      var gl = GLASS;
+      A.poly(ctx, [[gl.x, gl.y], [gl.x + gl.w, gl.y], [gl.x + gl.w - 6, gl.y + gl.h], [gl.x + 6, gl.y + gl.h]], "rgba(220,235,245,0.55)");
+      if (pour.fill > 0) {
+        var d2 = DRINKS[pour.drink], f = Math.min(1.05, pour.fill), top = gl.y + gl.h - gl.h * f;
+        A.poly(ctx, [[gl.x + 6 * (1 - f) + 1, top], [gl.x + gl.w - 6 * (1 - f) - 1, top], [gl.x + gl.w - 7, gl.y + gl.h - 1], [gl.x + 7, gl.y + gl.h - 1]], d2.color);
+        if (d2.head) { ctx.fillStyle = d2.head; ctx.fillRect(gl.x + 3, top - 5, gl.w - 6, 6); }
+        if (pour.fill > 1) { ctx.fillStyle = d2.head || d2.color; ctx.fillRect(gl.x + gl.w - 4, gl.y, 5, gl.h); }
+      }
+      if (pour.active || pour.fill > 0) {
+        var ly = gl.y + gl.h - gl.h * pour.line;
+        ctx.fillStyle = C.gold;
+        ctx.fillRect(gl.x - 10, ly - 1, gl.w + 20, 3);
+        A.poly(ctx, [[gl.x - 18, ly - 6], [gl.x - 10, ly], [gl.x - 18, ly + 6]], C.gold);
       }
 
-      pops.forEach(function (q) { MiniGame.popText(ctx, q.text, q.x, q.y, q.life, "#ffffff"); });
+      // Taps
+      TAPS.forEach(function (tp, i) {
+        var d = DRINKS[i], on = pour.active && pour.drink === i;
+        A.facetRect(ctx, tp.x - TAP_W / 2, TAP_Y - TAP_H / 2 + (on ? 3 : 0), TAP_W, TAP_H, on ? A.shade(d.handle, 0.2) : d.handle);
+        ctx.fillStyle = C.gold;
+        ctx.fillRect(tp.x - TAP_W / 2, TAP_Y + TAP_H / 2 - 4 + (on ? 3 : 0), TAP_W, 4);
+        ctx.fillStyle = C.white;
+        ctx.font = "15px " + A.VARSITY;
+        ctx.textAlign = "center";
+        ctx.fillText(d.label, tp.x, TAP_Y + 2 + (on ? 3 : 0));
+        ctx.font = "700 11px " + A.BODY;
+        ctx.fillStyle = C.goldSoft;
+        ctx.fillText("hold · " + (i + 1), tp.x, TAP_Y + 18 + (on ? 3 : 0));
+      });
+      if (pour.active) {
+        var tx = TAPS[pour.drink].x;
+        ctx.fillStyle = DRINKS[pour.drink].color;
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(gl.x + gl.w / 2 - 2, gl.y - 20, 4, 24);
+        ctx.globalAlpha = 1;
+        A.poly(ctx, [[tx, TAP_Y - TAP_H / 2], [gl.x + gl.w / 2, gl.y - 20], [gl.x + gl.w / 2 + 4, gl.y - 20]], "rgba(255,255,255,0.15)");
+      }
+
+      // The player, in an apron, behind the bar
+      A.bulldog(ctx, 44, 440, { scale: 0.7, outfit: C.navy, hat: "apron", arms: pour.active ? "out" : "down" });
+
+      A.banner(ctx, g, "Last Call at Gryphon's", "Hall of Graduate Studies");
+      pops.forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.9, p.color); });
     }
   });
 })();

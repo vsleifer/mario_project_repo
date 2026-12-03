@@ -18,7 +18,7 @@ from core.models import GameScore, Profile
 from core.progress import update_graduation
 
 # Clearly fake players. Each place lists that player's rounds, oldest first.
-# Pass marks: law 20, som 60, environment 80, medicine 100, drama 40, art 50.
+# Pass marks: law 20, som 90, environment 80, medicine 100, drama 55, art 60.
 DEMO_PLAYERS = [
     {
         "username": "demo-ana",
@@ -40,11 +40,11 @@ DEMO_PLAYERS = [
         "avatar": "fox",
         "scores": {
             "law": [22],
-            "som": [64],
+            "som": [64, 96],
             "environment": [88],
             "medicine": [105],
             "drama": [150, 210],
-            "art": [51],
+            "art": [51, 68],
         },
     },
     {

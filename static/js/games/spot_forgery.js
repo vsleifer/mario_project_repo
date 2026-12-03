@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var SECONDS = 50;
+  var SECONDS = 60;
   var PW = 300, PH = 190;                       // painting size in canvas units
   var TOP = { x: 30, y: 64 };                   // the original
   var BOTTOM = { x: 30, y: 304 };               // the forgery
@@ -19,6 +19,7 @@
   var PALETTE = ["#d62828", "#f6bd18", "#1d3557", "#2a9d8f", "#f77f00", "#1b1b1b", "#7b2cbf", "#e9e3d5"];
   var GROUNDS = ["#f4efe3", "#e8eef2", "#f6e7d8", "#eef3e6"];
 
+  var A = window.Art;
   var painting, forgery, diffs, marks, pops;
   var level, solvedAt, unveil, paintingStartedAt;
 
@@ -167,13 +168,13 @@
     if (hit) {
       hit.found = true;
       g.add(FOUND_POINTS);
-      pops.push({ text: "+" + FOUND_POINTS, x: x, y: y - 18, life: 0.7, color: "#1f7a3a" });
+      pops.push({ text: "+" + FOUND_POINTS, x: x, y: y - 18, life: 0.7, color: A.C.great });
       updateStatus(g);
       if (diffs.every(function (d) { return d.found; })) solved(g);
     } else {
       g.add(MISS_POINTS);
       marks.push({ x: p.x, y: p.y, life: 0.8 });
-      pops.push({ text: String(MISS_POINTS), x: x, y: y - 18, life: 0.7, color: "#b3261e" });
+      pops.push({ text: String(MISS_POINTS), x: x, y: y - 18, life: 0.7, color: A.C.bad });
     }
   }
 
@@ -181,7 +182,7 @@
     var seconds = g.time - paintingStartedAt;
     var bonus = 5 + Math.max(0, 10 - Math.floor(seconds / 2));   // 5 to 15 points
     g.add(bonus);
-    pops.push({ text: "Forgery exposed! +" + bonus, x: g.W / 2, y: 290, life: 1.2, color: "#ffd46b", big: true });
+    pops.push({ text: "Forgery exposed! +" + bonus, x: g.W / 2, y: 290, life: 1.2, color: A.C.bonus, big: true });
     solvedAt = g.time;
   }
 
@@ -210,10 +211,10 @@
   }
 
   function drawPainting(ctx, p, at, alpha) {
-    ctx.fillStyle = "#b8892b";                    // gilded frame
-    ctx.fillRect(at.x - 10, at.y - 10, PW + 20, PH + 20);
-    ctx.fillStyle = "#e0b955";
-    ctx.fillRect(at.x - 5, at.y - 5, PW + 10, PH + 10);
+    // Gilded frame, flat-shaded: lit top and left, shaded bottom and right
+    var x0 = at.x - 10, y0 = at.y - 10, x1 = at.x + PW + 10, y1 = at.y + PH + 10;
+    A.poly(ctx, [[x0, y0], [x1, y0], [at.x + PW, at.y], [at.x, at.y], [at.x, at.y + PH], [x0, y1]], "#f0c24a");
+    A.poly(ctx, [[x1, y0], [x1, y1], [x0, y1], [at.x, at.y + PH], [at.x + PW, at.y + PH], [at.x + PW, at.y]], "#c99528");
     ctx.save();
     ctx.beginPath();
     ctx.rect(at.x, at.y, PW, PH);
@@ -270,18 +271,15 @@
     },
 
     draw: function (g, ctx) {
-      // Gallery wall and floor
-      ctx.fillStyle = "#f3efe7";
+      // Gallery: cream walls in flat panels, a wood floor (art kit palette)
+      var C = A.C;
+      ctx.fillStyle = C.cream;
       ctx.fillRect(0, 0, g.W, g.H);
-      ctx.fillStyle = "#e6dfd2";
-      for (var x = 0; x < g.W; x += 24) ctx.fillRect(x, 0, 1, g.H - 30);
-      ctx.fillStyle = "#8a6a4a";
-      ctx.fillRect(0, g.H - 30, g.W, 30);
-
-      ctx.fillStyle = "#2c2c2c";
+      for (var x = 0; x < g.W; x += 60) {
+        A.poly(ctx, [[x + 30, 30], [x + 60, 30], [x + 60, g.H - 30], [x + 44, g.H - 30]], A.shade(C.cream, -0.04));
+      }
+      A.facetRect(ctx, 0, g.H - 30, g.W, 30, C.wood, 0.5);
       ctx.textAlign = "center";
-      ctx.font = "700 15px Georgia, serif";
-      ctx.fillText("GREEN HALL GALLERY", g.W / 2, 20);
 
       var alpha = 1 - unveil / UNVEIL_SECONDS;
       drawPainting(ctx, painting, TOP, alpha);
@@ -290,10 +288,8 @@
       drawFoundRings(ctx, BOTTOM);
 
       // Little museum labels
-      ctx.font = "700 11px sans-serif";
-      ctx.fillStyle = "#5a4a3a";
-      ctx.fillText("THE ORIGINAL", g.W / 2, TOP.y - 18);
-      ctx.fillText("THE FORGERY: TAP WHAT'S DIFFERENT", g.W / 2, BOTTOM.y - 18);
+      A.tag(ctx, g.W / 2, TOP.y - 22, "THE ORIGINAL");
+      A.tag(ctx, g.W / 2, BOTTOM.y - 22, "THE FORGERY: TAP WHAT'S DIFFERENT", "#8e1b26", C.white);
 
       // Wrong-tap marks (shown on the forgery)
       ctx.strokeStyle = "#b3261e";
@@ -310,14 +306,16 @@
       });
       ctx.globalAlpha = 1;
 
-      ctx.fillStyle = "#f3e6d2";
-      ctx.font = "700 12px sans-serif";
+      ctx.fillStyle = C.cream;
+      ctx.font = "700 12px " + A.BODY;
+      ctx.textAlign = "center";
       ctx.fillText(diffs.length + " differences · wrong taps cost points", g.W / 2, g.H - 11);
+      A.banner(ctx, g, "Spot the Forgery", "Green Hall gallery");
 
       pops.forEach(function (p) {
         if (p.big) {
           ctx.globalAlpha = Math.min(1, p.life);
-          ctx.fillStyle = "#2c2c2c";
+          ctx.fillStyle = A.C.yaleDeep;
           MiniGame.roundRect(ctx, p.x - 120, p.y - 26, 240, 38, 10);
           ctx.fill();
           ctx.globalAlpha = 1;

@@ -31,14 +31,14 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/somchella.js",
         "place": "School of Management · Evans Hall courtyard",
-        "intro": "The SOMchella main stage is live. Hit each arrow as it reaches the line, using the arrow keys or by tapping its lane. Perfect timing scores more, and a 10-hit streak doubles your points. Pressing when there's no arrow costs a point.",
+        "intro": "The SOMchella main stage is live for one minute. Hit each arrow as it reaches the line, using the arrow keys or by tapping its lane. Perfect timing scores more, and a 10-hit streak doubles your points. Pressing when there's no arrow costs a point.",
         "controls": "Use ← ↓ ↑ → or tap the lanes.",
         "over_title": "That's a wrap on the set",
         "credits_label": "SOM credits",
         "has_sound": True,
-        "pass_score": 60,
-        # 40 s of music at 120 bpm: at most 80 notes, at most 2 points x2 streak = 4 each.
-        "max_score": 320,
+        "pass_score": 90,          # was 60 for a 40 s round; scaled to 60 s
+        # 60 s of music at 120 bpm: at most 120 notes, at most 2 points x2 streak = 4 each.
+        "max_score": 480,
     },
     "environment": {
         "title": "Sugarbush",
@@ -62,13 +62,14 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/gryphons.js",
         "place": "Gryphon's Pub · Hall of Graduate Studies",
-        "intro": "Round 1 (20 seconds): hold to pour, and let go right at the line for a perfect pint. Round 2 (25 seconds): cups come sliding down the bar, so move to catch them before they fly off the end.",
-        "controls": "Round 1: hold Space or press and hold. Round 2: ← → or tap a lane.",
+        "intro": "It's a one-minute rush behind the bar. Classmates step up and order a pint, a cider or a soda. Hold the matching tap and let go when the glass reaches the gold line; the drink goes to whoever ordered it. Careful pours and quick service earn bigger tips, and serving in a row multiplies them. Pour something nobody ordered, or leave someone waiting too long, and it costs you.",
+        "controls": "Hold a tap (or keys 1–3) to pour; let go at the line.",
         "over_title": "Last call!",
         "credits_label": "social credits",
-        # Pour: >= ~1.8 s per pint, 5 points max -> ~55. Slide: <= ~1.6 cups/s
-        # for 25 s, 1 point each -> ~40. Total ~95.
-        "max_score": 150,
+        # 60 s, no pass mark (a social stop). Simulated bartenders, 150 rounds
+        # each (median / best): slow 166 / 282, average 491 / 543, good
+        # 656 / 717, an exact bot 747 / 789. 1,000 leaves headroom.
+        "max_score": 1000,
     },
     "medicine": {
         "title": "Suture Lab",
@@ -93,31 +94,31 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/quick_change.js",
         "place": "School of Drama · University Theatre, backstage",
-        "intro": "Your entrance is coming up and you're not in costume. The card shows who you're playing next: grab only those pieces as the costume rack slides past. A wrong piece costs 3 points and 1.5 seconds, and finishing an outfit fast earns a bonus. You have 45 seconds.",
+        "intro": "Your entrance is coming up and you're not in costume. The card shows who you're playing next: grab only those pieces as the costume rack slides past. A wrong piece costs 3 points and 1.5 seconds, and finishing an outfit fast earns a bonus. You have one minute.",
         "controls": "Tap or click a piece, or press Space when it's in the light.",
         "over_title": "Curtain down!",
         "credits_label": "Drama credits",
-        "pass_score": 40,
-        # 45 s round; the rack never brings more than one piece per 0.6 s, so at
-        # most 75 pieces. Even if every one were needed: 75 x 2 points, plus an
+        "pass_score": 55,          # was 40 for a 45 s round; scaled to 60 s
+        # 60 s round; the rack never brings more than one piece per 0.6 s, so at
+        # most 100 pieces. Even if every one were needed: 100 x 2 points, plus an
         # outfit (3+ pieces) at most every 3 pieces with a bonus of at most 11:
-        # 150 + 25 x 11 = 425.
-        "max_score": 450,
+        # 200 + 34 x 11 = 574.
+        "max_score": 600,
     },
     "art": {
         "title": "Spot the Forgery",
         "template": "core/games/game.html",
         "script": "js/games/spot_forgery.js",
         "place": "School of Art · Green Hall gallery",
-        "intro": "Someone has swapped a masterpiece for a fake. Compare the original with the forgery and tap every difference: a changed color, a moved or resized shape, or a missing one. A wrong tap costs 2 points. Expose the forgery fast for a bonus, and each new painting is subtler. You have 50 seconds.",
+        "intro": "Someone has swapped a masterpiece for a fake. Compare the original with the forgery and tap every difference: a changed color, a moved or resized shape, or a missing one. A wrong tap costs 2 points. Expose the forgery fast for a bonus, and each new painting is subtler. You have one minute.",
         "controls": "Tap or click the differences in either painting.",
         "over_title": "The gallery is closing",
         "credits_label": "Art credits",
-        "pass_score": 50,
+        "pass_score": 60,          # was 50 for a 50 s round; scaled to 60 s
         # Each painting: <= 5 differences x 3 + a speed bonus of <= 15 = 30, and
         # it needs the 1.5 s pause plus one tap per difference. A simulated
-        # superhuman who finds a difference every 0.3 s scores ~530 in 50 s
-        # (a very fast human, 1 s per find, ~230), so 600 leaves headroom.
-        "max_score": 600,
+        # superhuman who finds a difference every 0.3 s scores ~530 in 50 s, so
+        # ~640 in 60 s (a very fast human, 1 s per find, ~280); 750 leaves headroom.
+        "max_score": 750,
     },
 }

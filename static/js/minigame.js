@@ -86,6 +86,7 @@
       if (spec.onEnd) spec.onEnd(g);
       resultScore.textContent = g.score;
       resultSave.textContent = "Saving your score…";
+      deanSays(root, g.score, Number(hud.best.textContent), spec.deanLines);
       overPanel.hidden = false;
       save(g.score);
     }
@@ -171,6 +172,23 @@
     return g;
   }
 
+  // Dean Dan's reaction on the end screen, from the score, the pass mark and
+  // the player's previous best. Shared by every game, including Library Stack.
+  function deanSays(root, score, best, custom) {
+    var line = root.querySelector('[data-result="dean"]');
+    if (!line) return;
+    var pass = Number(root.dataset.passScore || 0);
+    var lines = custom || {};
+    var text;
+    if (score > best && pass && score >= pass && best < pass) text = lines.firstPass || "A new best, and that's a pass! Bark-tastic.";
+    else if (score > best && best > 0) text = lines.best || "New personal best! The whole campus heard about it.";
+    else if (pass && score >= pass) text = lines.pass || "That clears the pass mark. Nicely done.";
+    else if (pass && score >= pass * 0.7) text = lines.close || "So close to the pass mark. One more round?";
+    else if (!pass && score > 0) text = lines.social || "Good times. That's what Gryphon's is for.";
+    else text = lines.low || "Every great bulldog starts somewhere. Shake it off and go again!";
+    line.textContent = text;
+  }
+
   // Small drawing helpers shared by the games.
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -182,14 +200,20 @@
     ctx.closePath();
   }
 
+  // Floating score text in the site's varsity lettering, with a navy outline
+  // so it reads on any background.
   function popText(ctx, text, x, y, alpha, color) {
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.fillStyle = color || "#ffffff";
-    ctx.font = "700 18px Georgia, serif";
+    ctx.font = "17px Graduate, Rockwell, 'Roboto Slab', Georgia, serif";
     ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#001f40";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color || "#ffffff";
     ctx.fillText(text, x, y);
     ctx.globalAlpha = 1;
   }
 
-  window.MiniGame = { create: create, roundRect: roundRect, popText: popText };
+  window.MiniGame = { create: create, roundRect: roundRect, popText: popText, deanSays: deanSays };
 })();
