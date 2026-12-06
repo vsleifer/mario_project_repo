@@ -1,7 +1,7 @@
 # Sprint 4 Report
 
 **Deadline:** Friday, December 11, 2026  
-**Sprint goal:** TODO
+**Sprint goal:** Get the game ready for final submission: run the A/B test on clean production data, pin the deploy to the Python version we test with, tune the pass marks from real play-testing, check every feature on staging and production with the grader account, and write the final report and retrospective. Stretch: email alerts for new server errors.
 
 ## Shipped
 
