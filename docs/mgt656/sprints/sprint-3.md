@@ -44,10 +44,9 @@ We also changed how we review. In Sprint 2, three PRs were merged before a teamm
 
 Every Sprint 3 story is closed. Carried forward or newly prioritized for Sprint 4:
 
-- Before the A/B run: delete our own test visits from the production A/B data (carried over from Sprint 2).
-- Pin Render's Python version to 3.13 to match `pyproject.toml` (Render currently builds with 3.14), found while fixing PR #50.
-- Tune the pass marks from play-testing feedback. Each is one number in `core/minigames.py`.
-- Optional technical follow-up: email alerts for new errors, so nobody has to check `/errors/` by hand.
-- Write the Sprint 4 report and the final retrospective.
-
-<!-- TODO: open GitHub issues for the items above and link them here. -->
+- Before the A/B run: delete our own test visits from the production A/B data (carried over from Sprint 2): [#53](https://github.com/vsleifer/mario_project_repo/issues/53).
+- Pin Render's Python version to 3.13 to match `pyproject.toml` (Render currently builds with 3.14), found while fixing PR #50: [#54](https://github.com/vsleifer/mario_project_repo/issues/54).
+- Tune the pass marks from play-testing feedback. Each is one number in `core/minigames.py`: [#55](https://github.com/vsleifer/mario_project_repo/issues/55).
+- Optional technical follow-up: email alerts for new errors, so nobody has to check `/errors/` by hand: [#56](https://github.com/vsleifer/mario_project_repo/issues/56).
+- Check staging and production end to end with the grader account before submission: [#57](https://github.com/vsleifer/mario_project_repo/issues/57).
+- Write the Sprint 4 report and the final retrospective: [#58](https://github.com/vsleifer/mario_project_repo/issues/58).
