@@ -120,6 +120,8 @@ node --test "static/js/campus/*.test.mjs"
 
 Provide `SECRET_KEY`, `DATABASE_URL`, `DEBUG=False`, comma-separated `ALLOWED_HOSTS`, and `OPENROUTER_API_KEY` as environment variables in the hosting provider. Optional: `OPENROUTER_MODEL` (default `anthropic/claude-haiku-4.5`) and `ADVISOR_DAILY_LIMIT` (default 5). Set `PORT` if the provider supplies one. Install from `requirements.txt`, run `python manage.py migrate` and `python manage.py collectstatic --noinput` as release steps, and start the web process with the included `Procfile` (Gunicorn binds to `0.0.0.0:$PORT`). Use a TLS-enabled PostgreSQL URL in production. Staging and production should use separate databases and public URLs.
 
+The Python version is pinned to 3.13 by the `.python-version` file in the repo root, matching CI and `pyproject.toml`. Render reads this file and uses the latest 3.13 patch release. Don't set a `PYTHON_VERSION` environment variable on the Render services: it would override the file. To move to a newer Python, change `.python-version`, the `python-version` in `.github/workflows/ci.yml`, and `target-version` in `pyproject.toml` together.
+
 ## Working Agreement
 
 The GitHub Project board is the source of truth for the backlog and sprint commitments. Each backlog issue should be labeled `user story`, use the form “As a ..., I want ..., so that ...”, and include testable acceptance criteria. Split stories into sub-issues when they require several independent pieces of work.
