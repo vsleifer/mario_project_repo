@@ -9,7 +9,7 @@ Grad School Party is a Yale MGT 656 project: a campus game across six Yale gradu
 - Database: PostgreSQL
 - Required A/B test route: `/341e00b`, with public stats at `/341e00b/stats`
 - Staging: [grad-school-party-staging.onrender.com](https://grad-school-party-staging.onrender.com)
-- Production: TODO: add the production URL once deployed (separate Render service and Neon database)
+- Production: [grad-school-party-production.onrender.com](https://grad-school-party-production.onrender.com) (separate Render service and Neon database)
 - Team roster and course nicknames: recorded in [`docs/mgt656/team.yaml`](docs/mgt656/team.yaml)
 
 ## Local Setup
@@ -118,7 +118,7 @@ node --test "static/js/campus/*.test.mjs"
 
 ## Deployment
 
-Provide `SECRET_KEY`, `DATABASE_URL`, `DEBUG=False`, comma-separated `ALLOWED_HOSTS`, and `OPENROUTER_API_KEY` as environment variables in the hosting provider. Optional: `OPENROUTER_MODEL` (default `anthropic/claude-haiku-4.5`) and `ADVISOR_DAILY_LIMIT` (default 5). Set `PORT` if the provider supplies one. Install from `requirements.txt`, run `python manage.py migrate` and `python manage.py collectstatic --noinput` as release steps, and start the web process with the included `Procfile` (Gunicorn binds to `0.0.0.0:$PORT`). Use a TLS-enabled PostgreSQL URL in production. Staging and production should use separate databases and public URLs.
+Provide `SECRET_KEY`, `DATABASE_URL`, `DEBUG=False`, comma-separated `ALLOWED_HOSTS`, and `OPENROUTER_API_KEY` as environment variables in the hosting provider. Optional: `OPENROUTER_MODEL` (default `anthropic/claude-haiku-4.5`) and `ADVISOR_DAILY_LIMIT` (default 5). Set `PORT` if the provider supplies one. Install from `requirements.txt`, run `python manage.py migrate` and `python manage.py collectstatic --noinput` as release steps, and start the web process with the included `Procfile` (Gunicorn binds to `0.0.0.0:$PORT`). Use a TLS-enabled PostgreSQL URL in production. Staging and production should use separate databases and public URLs, but otherwise the same settings: in particular, set the same `OPENROUTER_MODEL` on both. A free (`:free`) model on staging was rate-limited by OpenRouter (HTTP 429), so the Dean and the diploma citation fell back to their built-in messages until staging was switched to the production model (#57).
 
 The Python version is pinned to 3.13 by the `.python-version` file in the repo root, matching CI and `pyproject.toml`. Render reads this file and uses the latest 3.13 patch release. Don't set a `PYTHON_VERSION` environment variable on the Render services: it would override the file. To move to a newer Python, change `.python-version`, the `python-version` in `.github/workflows/ci.yml`, and `target-version` in `pyproject.toml` together.
 
@@ -153,9 +153,9 @@ Fill each report with links to real issues and merged pull requests. Record what
 
 ## Submission Checklist
 
-- [ ] Complete the framework, database, team member nicknames, and public URLs.
-- [ ] Verify app features, migrations, repeatable seed command, and grader accounts.
-- [ ] Verify automated tests run without real LLM or other external-service calls.
-- [ ] Verify the public A/B page and stats endpoint, including visitor-level counting and variant persistence.
+- [x] Complete the framework, database, team member nicknames, and public URLs.
+- [x] Verify app features, migrations, repeatable seed command, and grader accounts.
+- [x] Verify automated tests run without real LLM or other external-service calls.
+- [x] Verify the public A/B page and stats endpoint, including visitor-level counting and variant persistence.
 - [ ] Complete each sprint report, `technical.md`, and the final retrospective.
-- [ ] Keep staging/production access details and passwords out of this README and source control.
+- [x] Keep staging/production access details and passwords out of this README and source control.
