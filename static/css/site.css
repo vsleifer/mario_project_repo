@@ -343,7 +343,7 @@ h1 {
 }
 
 .auth-panel-wide {
-  width: min(100%, 600px);
+  width: min(100%, 680px);
 }
 
 .auth-panel .dean-dan {
@@ -481,6 +481,118 @@ h1 {
   outline-offset: 2px;
 }
 
+/* The bulldog picker: one card per school skin, each with a turning 3D bulldog
+   (static/js/campus/skin_picker.js) or, without WebGL, the skin's emoji. */
+.picker-hint {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.auth-form .skin-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.auth-form .skin-card:hover {
+  border-color: var(--blue2);
+}
+
+.auth-form .skin-card:has(input:checked) {
+  border-color: var(--yale);
+  box-shadow: 0 0 0 2px var(--yale);
+}
+
+.auth-form .skin-card:has(input:focus-visible) {
+  outline: 3px solid var(--pop);
+  outline-offset: 2px;
+}
+
+.skin-stage {
+  position: relative;
+  height: 168px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 85%, #e4ecf7 0 30%, var(--paper) 62%);
+}
+
+.skin-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.skin-emoji {
+  font-size: 56px;
+}
+
+.skin-stage.is-3d .skin-emoji {
+  display: none;
+}
+
+.auth-form .skin-text {
+  flex: 1;
+  align-content: start;
+  padding: 10px 12px 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.auth-form .skin-text input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--yale);
+}
+
+.skin-name {
+  font-weight: 700;
+}
+
+.skin-outfit {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.auth-form .skin-card:has(input:checked) .skin-text {
+  background: var(--yale);
+  color: var(--surface);
+}
+
+.auth-form .skin-card:has(input:checked) .skin-outfit {
+  color: var(--sky);
+}
+
+@media (max-width: 640px) {
+  .skin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skin-stage {
+    height: 140px;
+  }
+}
+
 /* ---------- Dashboard ---------- */
 
 .dash-head {
@@ -512,7 +624,7 @@ h1 {
   --dan-fur: #e9d3b0;
   --dan-ear: #8a5a35;
   --dan-muzzle: #f8ecd8;
-  --dan-cap: var(--yale);
+  --dan-cap: #4b2a7a; /* dean's purple, so he never matches a graduate's black gown */
   --dan-tassel: var(--pop);
   --dan-line: var(--ink);
   display: block;
@@ -1714,4 +1826,99 @@ h1 {
   font-size: 13px;
   line-height: 1.5;
   white-space: pre;
+}
+
+/* ---------- Graduation ceremony (static/js/campus/ceremony.js) ---------- */
+
+body.ceremony-open {
+  overflow: hidden;
+}
+
+.ceremony {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #f6d6a2;
+  opacity: 1;
+  transition: opacity 700ms ease;
+}
+
+.ceremony[hidden] {
+  display: none;
+}
+
+.ceremony.is-done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ceremony canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ceremony-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, #fffdf2 0 35%, rgba(255, 246, 214, 0.85) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ceremony-caption {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 6vh, 56px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(0, 31, 64, 0.82);
+  color: #ffd36b;
+  font-family: var(--varsity);
+  font-size: clamp(18px, 3vw, 30px);
+  letter-spacing: 0.5px;
+  text-align: center;
+}
+
+.ceremony-caption:empty {
+  display: none;
+}
+
+.ceremony-skip {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  background: rgba(0, 31, 64, 0.7);
+  color: #ffffff;
+  font: 600 15px var(--body);
+  cursor: pointer;
+}
+
+.ceremony-skip:hover {
+  background: var(--yale);
+}
+
+.ceremony-skip:focus-visible {
+  outline: 3px solid var(--pop);
+  outline-offset: 2px;
+}
+
+#graduation-title:focus {
+  outline: none;
+}
+
+@media print {
+  .ceremony {
+    display: none !important;
+  }
 }

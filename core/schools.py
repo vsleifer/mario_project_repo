@@ -1,4 +1,4 @@
-"""The six Yale schools in the game, and the avatars a player can pick.
+"""The six Yale schools in the game, and the bulldog skins a player can pick.
 
 Keep these lists as the single source of truth: profile choices, the campus
 map, and minigame routes all read from here.
@@ -43,18 +43,22 @@ LOCATION_ICONS = {
 }
 SOCIAL_SLUGS = {slug for slug, _ in SOCIAL_SPOTS}
 
-# (slug, label, emoji). Emoji keep the set fixed without shipping image assets.
+# The bulldog skins a player can pick: one per school, same build, different fur
+# and clothes. (slug, label, emoji, outfit). The 3D models live in
+# static/js/campus/skins.js under the same slugs, in the same order; the emoji
+# stands in for the bulldog where a 3D model would be too big (nav, leaderboard).
 AVATARS = [
-    ("owl", "Owl", "🦉"),
-    ("fox", "Fox", "🦊"),
-    ("bulldog", "Bulldog", "🐶"),
-    ("cat", "Cat", "🐱"),
-    ("robot", "Robot", "🤖"),
-    ("astronaut", "Astronaut", "🧑‍🚀"),
+    ("som", "SOM bulldog", "💼", "Navy quarter-zip, khakis and loafers"),
+    ("medicine", "Medicine bulldog", "🩺", "White coat over teal scrubs and a stethoscope"),
+    ("art", "Art bulldog", "🎨", "Paint-splattered overalls and a red beret"),
+    ("law", "Law bulldog", "⚖️", "Charcoal blazer, burgundy tie and glasses"),
+    ("environment", "Environment bulldog", "🌲", "Fleece vest, flannel and a knit beanie"),
+    ("drama", "Drama bulldog", "🎭", "Crew blacks and a stage manager's headset"),
 ]
 
-AVATAR_CHOICES = [(slug, label) for slug, label, _ in AVATARS]
-AVATAR_EMOJI = {slug: emoji for slug, _, emoji in AVATARS}
+AVATAR_CHOICES = [(slug, label) for slug, label, _, _ in AVATARS]
+AVATAR_EMOJI = {slug: emoji for slug, _, emoji, _ in AVATARS}
+AVATAR_OUTFITS = {slug: outfit for slug, _, _, outfit in AVATARS}
 
 # Where each school sits on the dashboard's illustrated New Haven map
 # (SVG viewBox 0 0 800 560, north up). Positions follow the real buildings:

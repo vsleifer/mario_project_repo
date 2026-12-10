@@ -95,6 +95,7 @@ def dashboard(request):
     ]
     board = {
         "start": start_spot(profile),
+        "skin": profile.avatar if profile else "",
         "places": {
             t["slug"]: {
                 "name": t["name"],
@@ -257,8 +258,14 @@ def graduation(request):
         }
         for slug in progress.SCHOOL_SLUGS
     ]
+    ceremony = {
+        "skin": profile.avatar if profile else "",
+        "name": request.user.username,
+        "school": profile.get_home_school_display() if profile else "",
+    }
     return render(request, "core/graduation.html", {
         "graduation": grad,
+        "ceremony": ceremony,
         "profile": profile,
         "rows": rows,
         "citation": grad.citation or ai.FALLBACK_CITATION,

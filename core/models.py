@@ -26,7 +26,7 @@ class ABEvent(models.Model):
 
 
 class Profile(models.Model):
-    """A player's game identity: their home school and avatar."""
+    """A player's game identity: their home school and bulldog skin (`avatar`)."""
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     home_school = models.CharField(max_length=20, choices=SCHOOLS)

@@ -23,7 +23,7 @@ DEMO_PLAYERS = [
     {
         "username": "demo-ana",
         "home_school": "law",
-        "avatar": "owl",
+        "avatar": "law",
         "scores": {
             "law": [14, 31, 46],
             "som": [70, 112],
@@ -37,7 +37,7 @@ DEMO_PLAYERS = [
     {
         "username": "demo-ben",
         "home_school": "drama",
-        "avatar": "fox",
+        "avatar": "drama",
         "scores": {
             "law": [22],
             "som": [64, 96],
@@ -50,7 +50,7 @@ DEMO_PLAYERS = [
     {
         "username": "demo-cai",
         "home_school": "medicine",
-        "avatar": "robot",
+        "avatar": "art",
         "scores": {
             "medicine": [210, 260],
             "som": [90],
@@ -63,7 +63,7 @@ DEMO_PLAYERS = [
     {
         "username": "demo-dee",
         "home_school": "art",
-        "avatar": "cat",
+        "avatar": "medicine",
         "scores": {
             "art": [70, 140],
             "drama": [44],
@@ -73,7 +73,7 @@ DEMO_PLAYERS = [
     {
         "username": "demo-eli",
         "home_school": "environment",
-        "avatar": "astronaut",
+        "avatar": "environment",
         "scores": {
             "environment": [50],
         },

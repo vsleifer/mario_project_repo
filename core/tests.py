@@ -1,3 +1,4 @@
+import importlib
 import io
 import json
 import os
@@ -6,6 +7,7 @@ from datetime import timedelta
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
@@ -23,7 +25,7 @@ from .management.commands.seed import DEMO_PLAYERS
 from .minigames import MINIGAMES
 from .models import ABEvent, AdvisorTip, ErrorEvent, GameScore, Graduation, Profile
 from .progress import SCHOOL_SLUGS, results_by_place
-from .schools import LOCATIONS
+from .schools import AVATARS, LOCATIONS
 from .views import start_spot
 
 User = get_user_model()
@@ -51,7 +53,7 @@ class AuthenticationTests(TestCase):
                 "password1": "Another-strong-test-password-42",
                 "password2": "Another-strong-test-password-42",
                 "home_school": "som",
-                "avatar": "bulldog",
+                "avatar": "som",
             },
         )
 
@@ -201,17 +203,50 @@ class ProfileTests(TestCase):
                 "password1": "Another-strong-test-password-42",
                 "password2": "Another-strong-test-password-42",
                 "home_school": "law",
-                "avatar": "owl",
+                "avatar": "law",
             },
         )
         self.assertRedirects(response, reverse("dashboard"))
         profile = Profile.objects.get(user__username="newgrad")
-        self.assertEqual((profile.home_school, profile.avatar), ("law", "owl"))
+        self.assertEqual((profile.home_school, profile.avatar), ("law", "law"))
 
     def test_signup_offers_all_six_schools(self):
         response = self.client.get(reverse("signup"))
         for name in ["SOM", "Medicine", "Art", "Law", "Environment", "Drama"]:
             self.assertContains(response, name)
+
+    def test_signup_shows_the_six_school_bulldogs(self):
+        response = self.client.get(reverse("signup"))
+        for slug, label, _, outfit in AVATARS:
+            self.assertContains(response, f'data-skin="{slug}"')
+            self.assertContains(response, label)
+            self.assertContains(response, outfit.replace("'", "&#x27;"))
+        self.assertContains(response, "js/campus/skin_picker.js")
+
+    def test_old_emoji_avatars_are_no_longer_accepted(self):
+        user = User.objects.create_user(username="oldgrad", password="A-strong-test-password-42")
+        Profile.objects.create(user=user, home_school="som", avatar="som")
+        self.client.force_login(user)
+        response = self.client.post(reverse("edit_profile"), {"home_school": "art", "avatar": "owl"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Profile.objects.get(user=user).avatar, "som")
+
+    def test_dashboard_board_gets_the_players_skin(self):
+        user = User.objects.create_user(username="skinned", password="A-strong-test-password-42")
+        Profile.objects.create(user=user, home_school="som", avatar="environment")
+        self.client.force_login(user)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.context["board"]["skin"], "environment")
+
+    def test_migration_gives_old_avatars_their_home_school_bulldog(self):
+        migration = importlib.import_module("core.migrations.0008_school_bulldog_skins")
+        old = User.objects.create_user(username="owlfan", password="A-strong-test-password-42")
+        new = User.objects.create_user(username="lawdog", password="A-strong-test-password-42")
+        Profile.objects.create(user=old, home_school="medicine", avatar="owl")
+        Profile.objects.create(user=new, home_school="som", avatar="law")
+        migration.dress_existing_players(django_apps, None)
+        self.assertEqual(Profile.objects.get(user=old).avatar, "medicine")
+        self.assertEqual(Profile.objects.get(user=new).avatar, "law")
 
     def test_signup_requires_school_and_rejects_unknown_avatar(self):
         response = self.client.post(
@@ -229,31 +264,31 @@ class ProfileTests(TestCase):
 
     def test_dashboard_shows_profile(self):
         user = User.objects.create_user(username="gradstudent", password="A-strong-test-password-42")
-        Profile.objects.create(user=user, home_school="drama", avatar="fox")
+        Profile.objects.create(user=user, home_school="drama", avatar="drama")
         self.client.force_login(user)
         response = self.client.get(reverse("dashboard"))
         self.assertContains(response, "Drama")
-        self.assertContains(response, "Fox")
-        self.assertContains(response, "🦊")
+        self.assertContains(response, "Drama bulldog")
+        self.assertContains(response, "🎭")
 
     def test_user_without_profile_is_prompted_and_can_create_one(self):
         user = User.objects.create_user(username="grader-one", password="A-strong-test-password-42")
         self.client.force_login(user)
         self.assertContains(self.client.get(reverse("dashboard")), reverse("edit_profile"))
 
-        response = self.client.post(reverse("edit_profile"), {"home_school": "art", "avatar": "robot"})
+        response = self.client.post(reverse("edit_profile"), {"home_school": "art", "avatar": "art"})
         self.assertRedirects(response, reverse("dashboard"))
         self.assertEqual(user.profile.home_school, "art")
 
     def test_player_can_change_profile_later(self):
         user = User.objects.create_user(username="gradstudent", password="A-strong-test-password-42")
-        Profile.objects.create(user=user, home_school="som", avatar="cat")
+        Profile.objects.create(user=user, home_school="som", avatar="medicine")
         self.client.force_login(user)
 
-        response = self.client.post(reverse("edit_profile"), {"home_school": "medicine", "avatar": "astronaut"})
+        response = self.client.post(reverse("edit_profile"), {"home_school": "medicine", "avatar": "environment"})
         self.assertRedirects(response, reverse("dashboard"))
         user.profile.refresh_from_db()
-        self.assertEqual((user.profile.home_school, user.profile.avatar), ("medicine", "astronaut"))
+        self.assertEqual((user.profile.home_school, user.profile.avatar), ("medicine", "environment"))
         self.assertEqual(Profile.objects.filter(user=user).count(), 1)
 
     def test_profile_page_requires_login(self):
@@ -266,7 +301,7 @@ class CampusMapTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="gradstudent", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        Profile.objects.create(user=self.user, home_school="law", avatar="law")
         self.client.force_login(self.user)
 
     def test_dashboard_shows_a_tile_for_each_school_and_gryphons(self):
@@ -328,7 +363,7 @@ class AdvisorTipTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="advisee", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        Profile.objects.create(user=self.user, home_school="law", avatar="law")
         GameScore.objects.create(user=self.user, school="law", score=7)
         self.client.force_login(self.user)
 
@@ -350,7 +385,7 @@ class AdvisorTipTests(TestCase):
         # The prompt describes this player's profile and credits.
         prompt = mock_completion.call_args.args[0][-1]["content"]
         self.assertIn("Law", prompt)
-        self.assertIn("Owl", prompt)
+        self.assertIn("Law bulldog", prompt)
         self.assertIn("Law: 7", prompt)
 
     @patch("core.ai.request_completion", side_effect=AdvisorUnavailable("boom"))
@@ -582,7 +617,7 @@ class MoreMinigamesTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="player", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="som", avatar="fox")
+        Profile.objects.create(user=self.user, home_school="som", avatar="drama")
         self.client.force_login(self.user)
 
     def test_each_game_page_loads_its_script_and_score_url(self):
@@ -643,7 +678,7 @@ class MoreMinigamesTests(TestCase):
 
         signup = self.client.get(reverse("signup"))
         self.assertNotContains(signup, 'value="gryphons"')
-        response = self.client.post(reverse("edit_profile"), {"home_school": "gryphons", "avatar": "fox"})
+        response = self.client.post(reverse("edit_profile"), {"home_school": "gryphons", "avatar": "drama"})
         self.assertEqual(response.status_code, 200)            # form error, not saved
         self.assertEqual(Profile.objects.get(user=self.user).home_school, "som")
 
@@ -660,7 +695,7 @@ class DeanUsesResultsTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="advisee", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        Profile.objects.create(user=self.user, home_school="law", avatar="law")
         self.client.force_login(self.user)
 
     @patch("core.ai.request_completion", return_value="Nice Library Stack run!")
@@ -689,7 +724,7 @@ class GraduationTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="grad", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="drama", avatar="fox")
+        Profile.objects.create(user=self.user, home_school="drama", avatar="drama")
         self.client.force_login(self.user)
 
     def pass_schools(self, slugs):
@@ -761,6 +796,18 @@ class GraduationTests(TestCase):
         dashboard = self.client.get(reverse("dashboard"))
         self.assertContains(dashboard, reverse("graduation"))
 
+    @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
+    def test_graduating_from_the_map_starts_the_ceremony(self, _mock):
+        self.pass_schools(SCHOOL_SLUGS)
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, f'href="{reverse("graduation")}?ceremony=1"')
+        response = self.client.get(reverse("graduation") + "?ceremony=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["ceremony"], {"skin": "drama", "name": "grad", "school": "Drama"})
+        self.assertContains(response, 'id="ceremony-data"')
+        self.assertContains(response, "js/campus/ceremony.js")
+        self.assertContains(response, 'class="ceremony" hidden')
+
     @override_settings(OPENROUTER_API_KEY="test-key", OPENROUTER_MODEL="test/model")
     @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
     def test_diploma_shows_details_and_the_citation_is_generated_once(self, mock_completion):
@@ -771,7 +818,7 @@ class GraduationTests(TestCase):
         graduation = Graduation.objects.get(user=self.user)
         self.assertEqual(graduation.citation, "Behold a legend of Library Stack.")
         self.assertEqual(graduation.citation_model, "test/model")
-        for text in ["grad", "🦊", "Drama", "Behold a legend of Library Stack.", "Spot the Forgery", "Doctor of Partying"]:
+        for text in ["grad", "🎭", "Drama", "Behold a legend of Library Stack.", "Spot the Forgery", "Doctor of Partying"]:
             self.assertContains(response, text)
         prompt = mock_completion.call_args.args[0][-1]["content"]
         self.assertIn("The graduate is grad.", prompt)
@@ -808,10 +855,10 @@ class LeaderboardTests(TestCase):
 
     def setUp(self):
         self.me = User.objects.create_user(username="me", email="me@example.com", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.me, home_school="law", avatar="owl")
+        Profile.objects.create(user=self.me, home_school="law", avatar="law")
         self.client.force_login(self.me)
 
-    def player(self, name, avatar="fox"):
+    def player(self, name, avatar="drama"):
         user = User.objects.create_user(username=name, email=f"{name}@example.com")
         Profile.objects.create(user=user, home_school="som", avatar=avatar)
         return user
@@ -861,7 +908,7 @@ class LeaderboardTests(TestCase):
         self.graduate(self.me, 300, days_ago=0)
         response = self.client.get(reverse("leaderboard"))
         self.assertContains(response, 'class="is-me"', count=2)
-        self.assertContains(response, "🦉")
+        self.assertContains(response, "⚖️")
         self.assertNotContains(response, "@example.com")
 
     def test_query_count_does_not_grow_with_the_number_of_players(self):
@@ -1000,7 +1047,7 @@ class BoardSpotTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="hopper", password="A-strong-test-password-42")
-        Profile.objects.create(user=self.user, home_school="law", avatar="owl")
+        Profile.objects.create(user=self.user, home_school="law", avatar="law")
         self.client.force_login(self.user)
 
     def post_spot(self, body):
