@@ -1,4 +1,4 @@
-{% load game_tags %}
+{% load game_tags static %}
 <fieldset class="picker">
   <legend>Home school</legend>
   <div class="picker-grid">
@@ -11,15 +11,29 @@
   </div>
   {{ form.home_school.errors }}
 </fieldset>
-<fieldset class="picker">
-  <legend>Avatar</legend>
-  <div class="picker-grid">
+{% comment %}
+The bulldog picker. Each skin is a radio card; static/js/campus/skin_picker.js draws
+a slowly turning 3D bulldog in each card's stage. Without WebGL or JavaScript the
+stage shows the skin's emoji and the radios still work.
+{% endcomment %}
+<fieldset class="picker skin-picker">
+  <legend>Your bulldog</legend>
+  <p class="picker-hint">Same bulldog, six wardrobes. Pick the one you want to walk around campus as.</p>
+  <div class="skin-grid">
     {% for choice in form.avatar %}
-      <label class="picker-option">
-        {{ choice.tag }}
-        <span><span class="avatar-emoji" aria-hidden="true">{{ choice.data.value|avatar_emoji }}</span> {{ choice.choice_label }}</span>
+      <label class="skin-card">
+        <span class="skin-stage" data-skin="{{ choice.data.value }}">
+          <span class="skin-emoji" aria-hidden="true">{{ choice.data.value|avatar_emoji }}</span>
+        </span>
+        <span class="skin-text">
+          {{ choice.tag }}
+          <span class="skin-name">{{ choice.choice_label }}</span>
+          <span class="skin-outfit">{{ choice.data.value|avatar_outfit }}</span>
+        </span>
       </label>
     {% endfor %}
   </div>
   {{ form.avatar.errors }}
 </fieldset>
+<script type="importmap">{"imports": {"three": "{% static 'js/vendor/three.module.min.js' %}"}}</script>
+<script type="module" src="{% static 'js/campus/skin_picker.js' %}"></script>

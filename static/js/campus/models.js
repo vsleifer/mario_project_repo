@@ -3,6 +3,7 @@
 // origin, facing +z (towards the camera). Ambient animation is added by pushing a
 // function (t, dt) onto the `animators` array the caller passes in.
 import * as THREE from "three";
+import { DEFAULT_SKIN, HEAD_Y, skinBoxes } from "./skins.js";
 
 export const C = {
   stone: "#c2b9a7", stoneDark: "#8f877a", window: "#3a3f55", wood: "#a8774a", woodDark: "#6e4a2d",
@@ -11,12 +12,6 @@ export const C = {
   concrete2: "#bdb7ab", trunk: "#5e3f28", pine: "#3d6b4a", pumpkin: "#e87b1e", cream: "#f5ecd7",
 };
 export const MAPLE = ["#e0662d", "#c9412b", "#f0a32a", "#d8822b", "#b8322a", "#e8b730"];
-
-// The default bulldog. A future skin is another palette with the same keys.
-export const BULLDOG_DEFAULT = {
-  fur: "#e9b66b", furShade: "#c98a3f", muzzle: "#f7e6c4", sweater: "#22336b",
-  backpack: "#e0a526", backpackShade: "#a8740f", shoes: "#f4f1ea",
-};
 
 const cache = new Map();
 export function mat(color) {
@@ -309,32 +304,36 @@ export function buildPlace(slug, animators) {
 
 // ---------- The player's bulldog ----------
 
-let letterTexture = null;
-export function makeBulldog(palette = BULLDOG_DEFAULT) {
-  const p = palette, ink = "#1b1b22";
-  const group = new THREE.Group(), body = new THREE.Group();
+// A text mark (a school's chest mark) printed on the front of a plate w x h units.
+const labelCache = new Map();
+function labelMaterial(text, color, bg, w, h, fs) {
+  const key = [text, color, bg, w, h, fs].join("|");
+  if (!labelCache.has(key)) {
+    const pxPerUnit = 2048;
+    const cw = Math.round(w * pxPerUnit), ch = Math.round(h * pxPerUnit);
+    const map = textTexture(text, { w: cw, h: ch, color, bg, font: `800 ${Math.round(fs * pxPerUnit)}px "Source Sans 3", Inter, sans-serif` });
+    labelCache.set(key, new THREE.MeshLambertMaterial({ map }));
+  }
+  return labelCache.get(key);
+}
+
+// The player's bulldog in one of the school skins (static/js/campus/skins.js).
+// `body` squashes and stretches on hops; `head` sits inside it and sways.
+export function makeBulldog(skin = DEFAULT_SKIN) {
+  const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
   group.add(body);
-  box(body, 0.13, 0.06, 0.17, p.shoes, -0.08, 0, 0.02); box(body, 0.13, 0.06, 0.17, p.shoes, 0.08, 0, 0.02);
-  box(body, 0.1, 0.14, 0.1, p.fur, -0.08, 0.06, 0); box(body, 0.1, 0.14, 0.1, p.fur, 0.08, 0.06, 0);
-  box(body, 0.34, 0.27, 0.24, p.sweater, 0, 0.19, 0);
-  box(body, 0.08, 0.2, 0.1, p.sweater, -0.21, 0.24, 0); box(body, 0.08, 0.2, 0.1, p.sweater, 0.21, 0.24, 0);
-  box(body, 0.07, 0.05, 0.08, p.fur, -0.21, 0.19, 0); box(body, 0.07, 0.05, 0.08, p.fur, 0.21, 0.19, 0);
-  letterTexture ??= textTexture("B", { w: 64, h: 64, font: "54px Graduate, Georgia, serif", color: "#ffffff", bg: p.sweater });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15), new THREE.MeshLambertMaterial({ map: letterTexture }));
-  letter.position.set(0, 0.33, 0.121);
-  body.add(letter);
-  box(body, 0.035, 0.27, 0.012, p.backpackShade, -0.12, 0.19, 0.122); box(body, 0.035, 0.27, 0.012, p.backpackShade, 0.12, 0.19, 0.122);
-  box(body, 0.28, 0.29, 0.12, p.backpack, 0, 0.17, -0.18); box(body, 0.2, 0.1, 0.04, p.backpackShade, 0, 0.2, -0.25);
-  const head = new THREE.Group();
-  head.position.set(0, 0.46, 0);
+  head.position.set(0, HEAD_Y, 0);
   body.add(head);
-  box(head, 0.42, 0.38, 0.38, p.fur); box(head, 0.26, 0.12, 0.08, p.muzzle, 0, 0.05, 0.22); box(head, 0.22, 0.05, 0.07, p.muzzle, 0, 0, 0.235);
-  box(head, 0.025, 0.035, 0.02, "#ffffff", -0.07, 0.045, 0.27); box(head, 0.025, 0.035, 0.02, "#ffffff", 0.07, 0.045, 0.27);
-  box(head, 0.09, 0.05, 0.04, ink, 0, 0.14, 0.26);
-  box(head, 0.05, 0.07, 0.02, ink, -0.11, 0.2, 0.195); box(head, 0.05, 0.07, 0.02, ink, 0.11, 0.2, 0.195);
-  box(head, 0.012, 0.012, 0.01, "#fff", -0.1, 0.245, 0.206); box(head, 0.012, 0.012, 0.01, "#fff", 0.12, 0.245, 0.206);
-  box(head, 0.12, 0.11, 0.07, p.furShade, -0.18, 0.34, 0).rotation.z = 0.55;
-  box(head, 0.12, 0.11, 0.07, p.furShade, 0.18, 0.34, 0).rotation.z = -0.55;
+  for (const b of skinBoxes(skin)) {
+    const parent = b.head ? head : body;
+    const m = box(parent, b.w, b.h, b.d, b.c, b.x, b.head ? b.y - HEAD_Y : b.y, b.z);
+    if (b.rz) m.rotation.z = b.rz;
+    if (b.label) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), labelMaterial(b.label, b.lc, b.c, b.w, b.h, b.fs));
+      plate.position.set(0, 0, b.d / 2 + 0.001);
+      m.add(plate);
+    }
+  }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10),
     new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.18, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;

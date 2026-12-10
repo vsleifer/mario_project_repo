@@ -343,7 +343,7 @@ h1 {
 }
 
 .auth-panel-wide {
-  width: min(100%, 600px);
+  width: min(100%, 680px);
 }
 
 .auth-panel .dean-dan {
@@ -479,6 +479,118 @@ h1 {
 .auth-form .picker-option:has(input:focus-visible) {
   outline: 3px solid var(--pop);
   outline-offset: 2px;
+}
+
+/* The bulldog picker: one card per school skin, each with a turning 3D bulldog
+   (static/js/campus/skin_picker.js) or, without WebGL, the skin's emoji. */
+.picker-hint {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.auth-form .skin-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.auth-form .skin-card:hover {
+  border-color: var(--blue2);
+}
+
+.auth-form .skin-card:has(input:checked) {
+  border-color: var(--yale);
+  box-shadow: 0 0 0 2px var(--yale);
+}
+
+.auth-form .skin-card:has(input:focus-visible) {
+  outline: 3px solid var(--pop);
+  outline-offset: 2px;
+}
+
+.skin-stage {
+  position: relative;
+  height: 168px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 85%, #e4ecf7 0 30%, var(--paper) 62%);
+}
+
+.skin-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.skin-emoji {
+  font-size: 56px;
+}
+
+.skin-stage.is-3d .skin-emoji {
+  display: none;
+}
+
+.auth-form .skin-text {
+  flex: 1;
+  align-content: start;
+  padding: 10px 12px 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.auth-form .skin-text input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--yale);
+}
+
+.skin-name {
+  font-weight: 700;
+}
+
+.skin-outfit {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.auth-form .skin-card:has(input:checked) .skin-text {
+  background: var(--yale);
+  color: var(--surface);
+}
+
+.auth-form .skin-card:has(input:checked) .skin-outfit {
+  color: var(--sky);
+}
+
+@media (max-width: 640px) {
+  .skin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skin-stage {
+    height: 140px;
+  }
 }
 
 /* ---------- Dashboard ---------- */

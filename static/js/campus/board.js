@@ -147,7 +147,7 @@ function runBoard(root, data, stage, canvas, renderer, fallBack) {
   });
 
   // ---------- The bulldog ----------
-  const { group: dog, body, head, shadow } = makeBulldog();
+  const { group: dog, body, head, shadow } = makeBulldog(data.skin);
   scene.add(dog);
   const startSpot = PLACES[data.start] ? data.start : DEAN;
   let currentNode = PLACES[startSpot].node;

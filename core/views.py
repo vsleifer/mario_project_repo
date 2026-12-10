@@ -95,6 +95,7 @@ def dashboard(request):
     ]
     board = {
         "start": start_spot(profile),
+        "skin": profile.avatar if profile else "",
         "places": {
             t["slug"]: {
                 "name": t["name"],
