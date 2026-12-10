@@ -796,6 +796,18 @@ class GraduationTests(TestCase):
         dashboard = self.client.get(reverse("dashboard"))
         self.assertContains(dashboard, reverse("graduation"))
 
+    @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
+    def test_graduating_from_the_map_starts_the_ceremony(self, _mock):
+        self.pass_schools(SCHOOL_SLUGS)
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, f'href="{reverse("graduation")}?ceremony=1"')
+        response = self.client.get(reverse("graduation") + "?ceremony=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["ceremony"], {"skin": "drama", "name": "grad", "school": "Drama"})
+        self.assertContains(response, 'id="ceremony-data"')
+        self.assertContains(response, "js/campus/ceremony.js")
+        self.assertContains(response, 'class="ceremony" hidden')
+
     @override_settings(OPENROUTER_API_KEY="test-key", OPENROUTER_MODEL="test/model")
     @patch("core.ai.request_completion", return_value="Behold a legend of Library Stack.")
     def test_diploma_shows_details_and_the_citation_is_generated_once(self, mock_completion):

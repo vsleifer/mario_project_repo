@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Your diploma · Grad School Party{% endblock %}
 
 {% block content %}
 <section class="dashboard graduation-page">
   <p class="eyebrow">Commencement</p>
-  <h1>Congratulations, graduate!</h1>
+  <h1 id="graduation-title" tabindex="-1">Congratulations, graduate!</h1>
 
   <article class="diploma" aria-labelledby="diploma-title">
     <p class="diploma-school">Grad School Party University</p>
@@ -51,4 +52,19 @@
     <a href="{% url 'dashboard' %}">Back to the campus map</a>
   </div>
 </section>
+
+{% comment %}
+The commencement ceremony (static/js/campus/ceremony.js) plays over this page once,
+when the player clicks through from the dashboard (?ceremony=1), then fades away.
+Without WebGL or JavaScript, or with reduced motion, the diploma shows at once.
+{% endcomment %}
+<div class="ceremony" hidden>
+  <canvas aria-hidden="true"></canvas>
+  <div class="ceremony-flash" aria-hidden="true"></div>
+  <p class="ceremony-caption" aria-live="polite"></p>
+  <button class="ceremony-skip" type="button">Skip ceremony</button>
+</div>
+{{ ceremony|json_script:"ceremony-data" }}
+<script type="importmap">{"imports": {"three": "{% static 'js/vendor/three.module.min.js' %}"}}</script>
+<script type="module" src="{% static 'js/campus/ceremony.js' %}"></script>
 {% endblock %}

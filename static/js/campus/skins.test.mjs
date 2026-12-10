@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_SKIN, SKIN_SLUGS, shade, skinBoxes } from "./skins.js";
+import { DEFAULT_SKIN, SKIN_ACCENTS, SKIN_SLUGS, graduateBoxes, shade, skinBoxes } from "./skins.js";
 
 test("the skins match the avatar choices in core/schools.py, in order", () => {
   const py = readFileSync(new URL("../../../core/schools.py", import.meta.url), "utf8");
@@ -40,4 +40,15 @@ test("an unknown skin falls back to the default", () => {
 test("shade lightens and darkens", () => {
   assert.equal(shade("#808080", 0.5), "#404040");
   assert.equal(shade("#000000", 2), "#ffffff");
+});
+
+test("every graduate wears a cap, gown and school stole, and keeps its fur markings", () => {
+  for (const slug of SKIN_SLUGS) {
+    const skin = skinBoxes(slug), grad = graduateBoxes(slug);
+    assert.equal(grad.filter((b) => b.label).length, 0, `${slug}: no outfit chest mark on the gown`);
+    assert.equal(grad.filter((b) => b.mark).length, skin.filter((b) => b.mark).length, slug);
+    assert.ok(grad.some((b) => b.c === SKIN_ACCENTS[slug]), `${slug}: stole`);
+    assert.ok(grad.some((b) => b.head && b.ry), `${slug}: mortarboard`);
+    for (const s of [-1, 1]) assert.ok(grad.some((b) => b.arm === s), `${slug}: arm ${s}`);
+  }
 });

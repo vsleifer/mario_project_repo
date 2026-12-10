@@ -3,7 +3,7 @@
 // origin, facing +z (towards the camera). Ambient animation is added by pushing a
 // function (t, dt) onto the `animators` array the caller passes in.
 import * as THREE from "three";
-import { DEFAULT_SKIN, HEAD_Y, skinBoxes } from "./skins.js";
+import { DEFAULT_SKIN, HEAD_Y, graduateBoxes, skinBoxes } from "./skins.js";
 
 export const C = {
   stone: "#c2b9a7", stoneDark: "#8f877a", window: "#3a3f55", wood: "#a8774a", woodDark: "#6e4a2d",
@@ -254,23 +254,20 @@ function gryphons(animators) { // cozy pub: glowing windows, chimney smoke, swin
   return g;
 }
 
-function dean(animators) { // Dean Dan: older, blockier bulldog in cap and gown, at a podium
-  const g = new THREE.Group();
-  const fur = "#dcc9a3", furShade = "#a88a63", muzzle = "#f1e8d6", gown = "#1b2238", ink = "#1b1b22";
-  box(g, 1.5, 0.12, 1.0, "#b3a998", 0.2, 0, 0.05);
-  const podium = new THREE.Group();
-  podium.position.set(0.7, 0.12, 0.12);
-  podium.scale.setScalar(1.3);
-  g.add(podium);
-  box(podium, 0.42, 0.5, 0.32, C.wood); box(podium, 0.5, 0.06, 0.4, C.woodDark, 0, 0.5, 0); box(podium, 0.18, 0.18, 0.01, C.gold, 0, 0.22, 0.161);
+// Dean Dan himself: an older, blockier bulldog in a purple doctoral gown and tam, so
+// he never looks like the graduates in their black gowns. `group` stands at its own
+// origin facing +z; call `animate(t)` each frame for his idle sway.
+export function makeDeanDan() {
+  const fur = "#dcc9a3", furShade = "#a88a63", muzzle = "#f1e8d6", ink = "#1b1b22";
+  const robe = "#4b2a7a", velvet = "#35195c";
   const d = new THREE.Group();
   d.scale.setScalar(1.55);
-  d.position.y = 0.12;
-  g.add(d);
   box(d, 0.14, 0.06, 0.18, ink, -0.09, 0, 0.03); box(d, 0.14, 0.06, 0.18, ink, 0.09, 0, 0.03);
-  box(d, 0.4, 0.5, 0.3, gown, 0, 0.04, 0); box(d, 0.46, 0.12, 0.34, gown, 0, 0.4, 0);
-  box(d, 0.05, 0.44, 0.012, C.gold, -0.1, 0.08, 0.152); box(d, 0.05, 0.44, 0.012, C.gold, 0.1, 0.08, 0.152);
-  box(d, 0.1, 0.26, 0.12, gown, -0.26, 0.24, 0); box(d, 0.1, 0.26, 0.12, gown, 0.26, 0.24, 0.04).rotation.x = -0.5;
+  box(d, 0.4, 0.5, 0.3, robe, 0, 0.04, 0); box(d, 0.46, 0.12, 0.34, robe, 0, 0.4, 0);
+  box(d, 0.05, 0.44, 0.012, velvet, -0.1, 0.08, 0.152); box(d, 0.05, 0.44, 0.012, velvet, 0.1, 0.08, 0.152);
+  box(d, 0.012, 0.44, 0.014, C.gold, -0.075, 0.08, 0.158); box(d, 0.012, 0.44, 0.014, C.gold, 0.075, 0.08, 0.158);
+  box(d, 0.1, 0.26, 0.12, robe, -0.26, 0.24, 0); box(d, 0.1, 0.26, 0.12, robe, 0.26, 0.24, 0.04).rotation.x = -0.5;
+  for (const y of [0.3, 0.36, 0.42]) box(d, 0.104, 0.025, 0.124, velvet, -0.26, y, 0); // doctoral sleeve bars
   const head = new THREE.Group();
   head.position.set(0, 0.52, 0);
   d.add(head);
@@ -282,16 +279,31 @@ function dean(animators) { // Dean Dan: older, blockier bulldog in cap and gown,
   box(head, 0.12, 0.035, 0.03, "#e9e2d3", 0.12, 0.27, 0.21).rotation.z = -0.15;
   box(head, 0.12, 0.14, 0.07, furShade, -0.24, 0.2, 0).rotation.z = 0.4;
   box(head, 0.12, 0.14, 0.07, furShade, 0.24, 0.2, 0).rotation.z = -0.4;
-  box(head, 0.36, 0.08, 0.36, ink, 0, 0.4, 0); box(head, 0.6, 0.035, 0.6, ink, 0, 0.48, 0).rotation.y = Math.PI / 8;
+  box(head, 0.4, 0.1, 0.4, velvet, 0, 0.38, 0); box(head, 0.5, 0.07, 0.5, robe, 0, 0.47, 0).rotation.y = Math.PI / 8; // velvet tam
   const tassel = new THREE.Group();
-  tassel.position.set(0.27, 0.5, 0.1);
+  tassel.position.set(0.22, 0.52, 0.1);
   head.add(tassel);
   box(tassel, 0.025, 0.22, 0.025, C.gold, 0, -0.22, 0); box(tassel, 0.05, 0.06, 0.05, C.gold, 0, -0.28, 0);
-  animators.push((t) => {
+  const animate = (t) => {
     tassel.rotation.z = Math.sin(t * 2.2) * 0.25;
     head.rotation.x = Math.sin(t * 0.8) * 0.05;
     head.rotation.y = Math.sin(t * 0.5) * 0.15;
-  });
+  };
+  return { group: d, head, animate };
+}
+
+function dean(animators) { // Dean Dan at his podium on the Green
+  const g = new THREE.Group();
+  box(g, 1.5, 0.12, 1.0, "#b3a998", 0.2, 0, 0.05);
+  const podium = new THREE.Group();
+  podium.position.set(0.7, 0.12, 0.12);
+  podium.scale.setScalar(1.3);
+  g.add(podium);
+  box(podium, 0.42, 0.5, 0.32, C.wood); box(podium, 0.5, 0.06, 0.4, C.woodDark, 0, 0.5, 0); box(podium, 0.18, 0.18, 0.01, C.gold, 0, 0.22, 0.161);
+  const dan = makeDeanDan();
+  dan.group.position.y = 0.12;
+  g.add(dan.group);
+  animators.push(dan.animate);
   g.userData.top = 2.2;
   return g;
 }
@@ -317,17 +329,28 @@ function labelMaterial(text, color, bg, w, h, fs) {
   return labelCache.get(key);
 }
 
-// The player's bulldog in one of the school skins (static/js/campus/skins.js).
-// `body` squashes and stretches on hops; `head` sits inside it and sways.
-export function makeBulldog(skin = DEFAULT_SKIN) {
+const SHOULDER_Y = 0.44, SHOULDER_X = 0.21;
+
+// Build a bulldog from a skins.js box list. `body` squashes and stretches on hops;
+// `head` sits inside it and sways; `arms[-1]` and `arms[1]` pivot at the shoulders.
+function bulldogFromBoxes(boxes) {
   const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
   group.add(body);
   head.position.set(0, HEAD_Y, 0);
   body.add(head);
-  for (const b of skinBoxes(skin)) {
-    const parent = b.head ? head : body;
-    const m = box(parent, b.w, b.h, b.d, b.c, b.x, b.head ? b.y - HEAD_Y : b.y, b.z);
+  const arms = {};
+  for (const s of [-1, 1]) {
+    arms[s] = new THREE.Group();
+    arms[s].position.set(s * SHOULDER_X, SHOULDER_Y, 0);
+    body.add(arms[s]);
+  }
+  for (const b of boxes) {
+    let parent = body, x = b.x, y = b.y;
+    if (b.head) { parent = head; y -= HEAD_Y; }
+    else if (b.arm) { parent = arms[b.arm]; x -= b.arm * SHOULDER_X; y -= SHOULDER_Y; }
+    const m = box(parent, b.w, b.h, b.d, b.c, x, y, b.z);
     if (b.rz) m.rotation.z = b.rz;
+    if (b.ry) m.rotation.y = b.ry;
     if (b.label) {
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), labelMaterial(b.label, b.lc, b.c, b.w, b.h, b.fs));
       plate.position.set(0, 0, b.d / 2 + 0.001);
@@ -340,7 +363,26 @@ export function makeBulldog(skin = DEFAULT_SKIN) {
   shadow.position.y = 0.012;
   group.add(shadow);
   group.scale.setScalar(0.95);
-  return { group, body, head, shadow };
+  return { group, body, head, arms, shadow };
+}
+
+// The player's bulldog in one of the school skins (static/js/campus/skins.js).
+export function makeBulldog(skin = DEFAULT_SKIN) {
+  return bulldogFromBoxes(skinBoxes(skin));
+}
+
+// The same bulldog in cap and gown, with a rolled diploma in its right paw (arms[-1]).
+export function makeGraduate(skin = DEFAULT_SKIN) {
+  const dog = bulldogFromBoxes(graduateBoxes(skin));
+  const diploma = new THREE.Group();
+  diploma.position.set(0, -0.34, 0.04); // held along the arm, so raised it points at the sky
+  dog.arms[-1].add(diploma);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.3, 10), mat("#f4f1ea"));
+  roll.castShadow = true;
+  diploma.add(roll);
+  const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.045, 10), mat("#b8322a"));
+  diploma.add(ribbon);
+  return { ...dog, diploma };
 }
 
 // ---------- Props ----------
