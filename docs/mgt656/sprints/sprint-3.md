@@ -30,7 +30,7 @@ Staging: [grad-school-party-staging.onrender.com](https://grad-school-party-stag
 
 On December 2, `/healthz` returned `{"status": "ok", "database": "ok"}` on both staging and production. Staging runs everything merged to `main` this sprint: all seven minigames, pass marks and progress on the campus board, graduation and the diploma, the leaderboards with the seeded demo players, the new style, and the error log at `/errors/` for grader accounts.
 
-<!-- TODO before submitting: log in as the grader on staging and confirm the leaderboard shows demo-ana and demo-ben, a demo graduate appears in the graduating class, and the Drama and Art games save scores. Also open /errors/, click "Trigger a test error", and confirm the crash appears. Delete this comment once checked. -->
+Checked on December 7 with the grader account on both staging and production ([#57](https://github.com/vsleifer/mario_project_repo/issues/57)): all seven games save scores, the leaderboard shows the demo players and a demo graduate, the Dean answers, and "Trigger a test error" on `/errors/` shows the friendly error page and records the crash.
 
 ## Working with coding agents
 
