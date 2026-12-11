@@ -1,8 +1,9 @@
 // Sugarbush: the School of the Environment minigame. Sap drips from three
 // tapped maples, and the bulldog's bucket stands under one of them: tap the
-// left or right half of the game (or press ← →) to hop one tree over. Golden
-// drops are worth more, and acorns and pinecones knock a life off if you catch
-// them. Letting a sap drop hit the snow also costs a life. There is no clock:
+// left or right half of the game (or press ← →) to hop one tree over. Sap
+// drops are worth 5 and the rarer golden drops 10. Acorns and pinecones knock
+// a life off if you catch them, and so does letting a sap drop hit the snow.
+// There is no clock:
 // the round ends when the last of five lives is gone, and the drips come
 // faster as you go.
 (function () {
@@ -15,6 +16,7 @@
   var GROUND_Y = 500;
   var HOP_SPEED = 1500;                        // px/s: one tree over takes 0.08 s
   var MAX_LIVES = 5;
+  var SAP_POINTS = 5, GOLD_POINTS = 10;
   var BATCH = 20;                             // sap drops per syrup batch bonus
   var EXTRA_LIFE_EVERY = 40;
 
@@ -73,7 +75,7 @@
     }
     combo += 1;
     caught += 1;
-    var points = (d.kind === "gold" ? 3 : 1) * multiplier();
+    var points = (d.kind === "gold" ? GOLD_POINTS : SAP_POINTS) * multiplier();
     g.add(points);
     pop("+" + points, d.x, BUCKET_Y - 14, d.kind === "gold" ? A.C.bonus : A.C.good);
     if (combo % 8 === 0 && multiplier() > 1) pop("Combo ×" + multiplier() + "!", 180, 220, A.C.bonus);

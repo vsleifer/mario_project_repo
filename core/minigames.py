@@ -45,7 +45,7 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/sugarbush.js",
         "place": "School of the Environment · Yale-Myers Forest",
-        "intro": "Sap is dripping from three sugar maples. Hop your bucket from tree to tree to catch every drop: golden drops are worth 3, and catching drops in a row builds a combo up to ×4. Dodge the acorns and pinecones. A drop that hits the snow, or a hazard in your bucket, costs one of your five lives. The drips come faster and faster until you run out.",
+        "intro": "Sap is dripping from three sugar maples. Hop your bucket from tree to tree to catch every drop: sap is worth 5 points and the rarer golden drops 10, and catching drops in a row builds a combo up to ×4. Dodge the acorns and pinecones. A drop that hits the snow, or a hazard in your bucket, costs one of your five lives. The drips come faster and faster until you run out.",
         "controls": "Tap the left or right side to hop one tree over, or use ← → (A / D).",
         "over_title": "Out of buckets",
         "credits_label": "Environment credits",
@@ -53,10 +53,11 @@ MINIGAMES = {
         # No clock; five lives; the bucket hops between three trees. Drips speed
         # up to one every 0.3 s at ~70 s and one every 0.05 s by ~2 min, when two
         # drips land too close together to hop between, so every round ends.
-        # Simulated players (median / best): 0.6 s reaction 368 / 490, 0.45 s
-        # 772 / 916, 0.3 s 962 / 1,338 (200 rounds each); an instant bot
-        # 1,268 / 1,560 over 1,000 rounds (longest 122 s). 2,500 leaves headroom.
-        "max_score": 2500,
+        # Sap is worth 5 and gold 10, so a pass is about 16 drops. Simulated
+        # players, 1,000 rounds each (median / best): 0.6 s reaction 1,530 /
+        # 1,990, 0.45 s 3,200 / 4,480, 0.3 s 3,835 / 5,655, an instant bot
+        # 5,245 / 6,135 (longest round 126 s). 10,000 leaves headroom.
+        "max_score": 10000,
     },
     "gryphons": {
         "title": "Last Call at Gryphon's",
