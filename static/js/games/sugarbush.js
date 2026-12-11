@@ -1,8 +1,11 @@
 // Sugarbush: the School of the Environment minigame. Sap drips from three
-// tapped maples; slide the bulldog's bucket to catch it. Golden drops are
-// worth more, and acorns and pinecones knock a life off if you catch them. Letting a sap
-// drop hit the snow also costs a life. There is no clock: the round ends when
-// the last of three lives is gone, and the drips come faster as you go.
+// tapped maples, and the bulldog's bucket stands under one of them: tap the
+// left or right half of the game (or press ← →) to hop one tree over. Sap
+// drops are worth 5 and the rarer golden drops 10. Acorns and pinecones knock
+// a life off if you catch them, and so does letting a sap drop hit the snow.
+// There is no clock:
+// the round ends when the last of five lives is gone, and the drips come
+// faster as you go.
 (function () {
   "use strict";
 
@@ -11,17 +14,19 @@
   var BUCKET_Y = 436, BUCKET_W = 64, BUCKET_H = 42;
   var A = window.Art;
   var GROUND_Y = 500;
-  var KEY_SPEED = 420, POINTER_SPEED = 650;   // px/s; the bucket can't teleport
-  var MAX_LIVES = 3;
+  var HOP_SPEED = 1500;                        // px/s: one tree over takes 0.08 s
+  var MAX_LIVES = 5;
+  var SAP_POINTS = 5, GOLD_POINTS = 10;
   var BATCH = 20;                             // sap drops per syrup batch bonus
   var EXTRA_LIFE_EVERY = 40;
 
-  var bucket, drops, pops, lives, combo, caught, spawnIn, keys, targetX, shake, lastSpout;
+  var bucket, lane, drops, pops, lives, combo, caught, spawnIn, shake, lastSpout;
 
   // Difficulty at t seconds: the gap between drips shrinks from 1.15 s to 0.3 s
-  // (reached at about 70 s), and drops fall faster. Near the end the bucket
-  // can't always cross from one side to the other in time, so rounds finish.
-  function spawnGap(t) { return Math.max(0.3, 1.15 - t * 0.012); }
+  // at about 70 s, then on to 0.05 s by about 2 minutes, and drops fall faster.
+  // By then two drips land too close together to hop between, so even a
+  // perfect player's round ends.
+  function spawnGap(t) { return Math.max(0.05, t < 70.8 ? 1.15 - t * 0.012 : 0.3 - (t - 70.8) * 0.004); }
   function fallSpeed(t) { return Math.min(150 + t * 3.4, 520); }
   function hazardChance(t) { return Math.min(0.32, 0.06 + t * 0.003); }
 
@@ -46,6 +51,10 @@
     if (lives <= 0) g.end();
   }
 
+  function hop(dir) {
+    lane = Math.max(0, Math.min(SPOUTS.length - 1, lane + dir));
+  }
+
   function spawn(g) {
     // Usually a different spout from last time, so the bucket has to travel.
     var i = Math.floor(Math.random() * SPOUTS.length);
@@ -56,7 +65,7 @@
     if (r < hazard) kind = Math.random() < 0.5 ? "acorn" : "cone";
     else if (r < hazard + 0.1) kind = "gold";
     else kind = "sap";
-    drops.push({ x: SPOUTS[i] + (Math.random() - 0.5) * 16, y: SPOUT_Y, vy: fallSpeed(g.time), kind: kind });
+    drops.push({ x: SPOUTS[i] + (Math.random() - 0.5) * 10, y: SPOUT_Y, vy: fallSpeed(g.time), kind: kind });
   }
 
   function catchDrop(g, d) {
@@ -66,7 +75,7 @@
     }
     combo += 1;
     caught += 1;
-    var points = (d.kind === "gold" ? 3 : 1) * multiplier();
+    var points = (d.kind === "gold" ? GOLD_POINTS : SAP_POINTS) * multiplier();
     g.add(points);
     pop("+" + points, d.x, BUCKET_Y - 14, d.kind === "gold" ? A.C.bonus : A.C.good);
     if (combo % 8 === 0 && multiplier() > 1) pop("Combo ×" + multiplier() + "!", 180, 220, A.C.bonus);
@@ -85,9 +94,8 @@
     seconds: null,
 
     reset: function (g) {
-      bucket = { x: 180 };
-      targetX = null;
-      keys = { left: false, right: false };
+      lane = 1;
+      bucket = { x: SPOUTS[lane] };
       drops = [];
       pops = [];
       lives = MAX_LIVES;
@@ -100,16 +108,9 @@
     },
 
     update: function (g, dt) {
-      // Move the bucket: held keys win; otherwise ease toward the pointer.
-      var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      if (dir) {
-        bucket.x += dir * KEY_SPEED * dt;
-        targetX = null;
-      } else if (targetX !== null) {
-        var step = Math.max(-POINTER_SPEED * dt, Math.min(POINTER_SPEED * dt, targetX - bucket.x));
-        bucket.x += step;
-      }
-      bucket.x = Math.max(BUCKET_W / 2, Math.min(g.W - BUCKET_W / 2, bucket.x));
+      // Slide the bucket quickly to its tree.
+      var gap = SPOUTS[lane] - bucket.x;
+      bucket.x += Math.max(-HOP_SPEED * dt, Math.min(HOP_SPEED * dt, gap));
 
       spawnIn -= dt;
       if (spawnIn <= 0) {
@@ -140,14 +141,16 @@
       pops = pops.filter(function (p) { return p.life > 0; });
     },
 
+    // Each tap hops one tree: the left half of the game goes left, the right half right.
     pointer: function (g, type, x) {
-      if (type === "down" || type === "move") targetX = x;
+      if (type === "down") hop(x < g.W / 2 ? -1 : 1);
     },
 
     key: function (g, code, isDown) {
-      if (code === "ArrowLeft" || code === "KeyA") { keys.left = isDown; return true; }
-      if (code === "ArrowRight" || code === "KeyD") { keys.right = isDown; return true; }
-      return false;
+      var left = code === "ArrowLeft" || code === "KeyA", right = code === "ArrowRight" || code === "KeyD";
+      if (!left && !right) return false;
+      if (isDown) hop(left ? -1 : 1);
+      return true;
     },
 
     draw: function (g, ctx) {
@@ -209,7 +212,7 @@
       ctx.restore();
 
       A.banner(ctx, g, "Sugarbush");
-      A.hearts(ctx, g.W - 54, 14, lives, MAX_LIVES);
+      A.hearts(ctx, g.W - 18 * MAX_LIVES, 14, lives, MAX_LIVES);
       if (multiplier() > 1) A.tag(ctx, g.W - 50, 246, "COMBO ×" + multiplier());
 
       pops.forEach(function (p) { MiniGame.popText(ctx, p.text, p.x, p.y, p.life / 0.9, p.color); });

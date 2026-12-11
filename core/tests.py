@@ -648,6 +648,11 @@ class MoreMinigamesTests(TestCase):
             self.assertContains(response, 'data-result="dean"', msg_prefix=slug)
             self.assertContains(response, f'data-pass-score="{MINIGAMES[slug].get("pass_score", 0)}"', msg_prefix=slug)
 
+    def test_sugarbush_explains_five_lives_and_tapping_a_side(self):
+        response = self.client.get(reverse("play_school", args=["environment"]))
+        self.assertContains(response, "five lives")
+        self.assertContains(response, "Tap the left or right side")
+
     def test_every_location_has_a_game(self):
         self.assertEqual({slug for slug, _ in LOCATIONS}, set(MINIGAMES))
         for slug, _ in LOCATIONS:

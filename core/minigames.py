@@ -45,17 +45,19 @@ MINIGAMES = {
         "template": "core/games/game.html",
         "script": "js/games/sugarbush.js",
         "place": "School of the Environment · Yale-Myers Forest",
-        "intro": "Sap is dripping from the sugar maples. Slide your bucket to catch every drop: golden drops are worth 3, and catching drops in a row builds a combo up to ×4. Dodge the icicles and pinecones. A drop that hits the snow, or a hazard in your bucket, costs one of your three lives. The drips come faster and faster until you run out.",
-        "controls": "Move with your mouse or finger, or use ← → (A / D).",
+        "intro": "Sap is dripping from three sugar maples. Hop your bucket from tree to tree to catch every drop: sap is worth 5 points and the rarer golden drops 10, and catching drops in a row builds a combo up to ×4. Dodge the acorns and pinecones. A drop that hits the snow, or a hazard in your bucket, costs one of your five lives. The drips come faster and faster until you run out.",
+        "controls": "Tap the left or right side to hop one tree over, or use ← → (A / D).",
         "over_title": "Out of buckets",
         "credits_label": "Environment credits",
         "pass_score": 80,
-        # No clock; three lives. Drips speed up to one every 0.3 s at ~70 s, and
-        # then the bucket can't always cross the forest in time, so rounds end.
-        # Simulated players, 200 rounds each (median / best): 0.45 s reaction
-        # 63 / 199, 0.3 s 205 / 390, 0.2 s 251 / 461, an instant and exact bot
-        # 350 / 866 (its longest round, 123 s). 1,500 leaves headroom.
-        "max_score": 1500,
+        # No clock; five lives; the bucket hops between three trees. Drips speed
+        # up to one every 0.3 s at ~70 s and one every 0.05 s by ~2 min, when two
+        # drips land too close together to hop between, so every round ends.
+        # Sap is worth 5 and gold 10, so a pass is about 16 drops. Simulated
+        # players, 1,000 rounds each (median / best): 0.6 s reaction 1,530 /
+        # 1,990, 0.45 s 3,200 / 4,480, 0.3 s 3,835 / 5,655, an instant bot
+        # 5,245 / 6,135 (longest round 126 s). 10,000 leaves headroom.
+        "max_score": 10000,
     },
     "gryphons": {
         "title": "Last Call at Gryphon's",
