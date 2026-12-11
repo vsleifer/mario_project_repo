@@ -61,6 +61,32 @@ class AuthenticationTests(TestCase):
         self.assertTrue(User.objects.get(username="newgrad").check_password("Another-strong-test-password-42"))
         self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(username="newgrad").pk)
 
+    def _signup(self, username, password):
+        return self.client.post(
+            reverse("signup"),
+            {
+                "username": username,
+                "password1": password,
+                "password2": password,
+                "home_school": "som",
+                "avatar": "som",
+            },
+        )
+
+    def test_signup_only_requires_a_minimum_length_password(self):
+        # Common, all-numeric, and username-like passwords are allowed.
+        for username, password in [("commonpw", "password"), ("numericpw", "12345678"), ("similarpw", "similarpw1")]:
+            with self.subTest(password=password):
+                self.client.logout()
+                self.assertRedirects(self._signup(username, password), reverse("dashboard"))
+                self.assertTrue(User.objects.get(username=username).check_password(password))
+
+    def test_signup_rejects_a_password_shorter_than_eight_characters(self):
+        response = self._signup("shortpw", "abc1234")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "too short")
+        self.assertFalse(User.objects.filter(username="shortpw").exists())
+
     def test_login_and_logout_use_django_auth(self):
         response = self.client.post(
             reverse("login"),
