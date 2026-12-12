@@ -73,11 +73,10 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "grad_school_party.wsgi.application"
 
+# Only a minimum length (Django's default, 8 characters). The similarity,
+# common-password and all-numeric checks were dropped to make signing up easier.
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 LANGUAGE_CODE = "en-us"
