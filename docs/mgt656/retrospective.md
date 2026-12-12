@@ -1,11 +1,9 @@
 # Retrospective
 
-<!-- DRAFT. Each teammate: read it, correct anything that doesn't match your experience, and add or swap in one point of your own. Delete this comment when done. -->
-
 ## What went well
 
 - **Creative ideas and a walking skeleton first.** Everyone brought ideas for the minigames and the look, so the seven games all play differently, from a rhythm game to a busy bar. Because signup, the A/B page and the grader seed were on staging in Sprint 1, every later feature landed on an app that already deployed, and a break showed up in the sprint that caused it (PR #50 fixed PR #47's build crash the same day).
-- **Automated checks and measuring instead of guessing.** Since Sprint 3, CI blocks any pull request that fails linting, the migration check or the tests. The suite grew from 12 tests in Sprint 1 to 106 Django and 8 Node tests. We set score caps from simulated players and sped up the leaderboard from a benchmark (154 ms to 39 ms).
+- **Automated checks and measuring instead of guessing.** Since Sprint 3, CI blocks any pull request that fails linting, the migration check or the tests. The suite grew from 12 tests in Sprint 1 to 114 Django and 14 Node tests. We set score caps from simulated players and sped up the leaderboard from a benchmark (154 ms to 39 ms).
 - **Failing gracefully.** The Dean, the diploma, the 3D board and the error log all have a fallback, so OpenRouter errors on production, and later a rate-limited model on staging, showed players a friendly message instead of a crash.
 
 ## What we would do differently
